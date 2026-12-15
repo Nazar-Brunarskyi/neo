@@ -18,6 +18,6 @@ allowed-tools: Bash, Read, Edit, Grep
    git tag "v<versionName>"
    git push origin HEAD --follow-tags
    ```
-7. Простеж за збіркою: `gh run watch` для запуску, який стартував від мітки. Скажи, чи з'явився APK у випуску (`gh release view "v<versionName>"`).
+7. Простеж за збіркою: `gh run watch` для запуску, який стартував від мітки. Скажи, чи з'явився APK у випуску (`gh release view "v<versionName>"`). Команди `gh` запускай з токеном акаунта репозиторію, як описано в розділі «GitHub» файла `CLAUDE.md`.
 
 Не видаляй і не переписуй уже відправлені мітки та випуски. Якщо збірка на GitHub упала, покажи помилку і не випускай повторно без прохання.
