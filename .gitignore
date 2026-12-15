@@ -1,0 +1,26 @@
+# Gradle and build output
+.gradle/
+build/
+.kotlin/
+local.properties
+
+# Signing: the key lives outside the repository, its passwords never enter it
+keystore.properties
+*.jks
+*.keystore
+.env
+.env.*
+
+# IDE and OS
+.idea/
+*.iml
+.DS_Store
+
+# Claude Code: personal overrides and scratch
+.claude/settings.local.json
+.superpowers/
+
+# Throwaway trials keep their own build output
+spike/**/build/
+spike/**/.gradle/
+spike/**/dist/

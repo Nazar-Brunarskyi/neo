@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="update_channel_name">Оновлення NeO</string>
+    <string name="update_notification_title">Є нова версія NeO</string>
+    <string name="update_notification_text">Версія %1$s готова. Відкрийте NeO і натисніть «Оновити».</string>
+</resources>
