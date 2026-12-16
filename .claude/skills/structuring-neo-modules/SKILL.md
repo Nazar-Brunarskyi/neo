@@ -67,7 +67,7 @@ features/power/src/main/
 - Логіка, потрібна і екрану, і віджету, і alarm-у, — чисті функції в `model/`: `powerStatus(data, now)`, `nextRedrawAfter(data, now)`, `outagesOn(data, date)`.
 - Функція володіє власним файлом DataStore (`power_settings`); якщо є база — і власним файлом бази.
 - Значки — власні векторні ресурси функції без `android:tint` (`power_ic_check.xml`, `home_ic_settings.xml`): композабл `Icon` фарбує їх сам. Бібліотеки іконок немає.
-- Дозволи: `INTERNET` — у `core:data`; `POST_NOTIFICATIONS` — у `core:update` (поруч із першим сповіщенням); `RECEIVE_BOOT_COMPLETED` — в `app`, разом із `BootReceiver`; специфічні (наприклад `USE_EXACT_ALARM`) — у маніфесті функції.
+- Дозволи: `INTERNET` — у `core:data`; `POST_NOTIFICATIONS` — у `core:update` (поруч із першим сповіщенням); `RECEIVE_BOOT_COMPLETED` — в `app`, разом із `BootReceiver`; специфічні — у маніфесті функції (у `power`: `USE_EXACT_ALARM`, `POST_NOTIFICATIONS` і `POST_PROMOTED_NOTIFICATIONS`).
 
 | Що | Назва |
 |---|---|
@@ -77,7 +77,7 @@ features/power/src/main/
 | Оновлення з мережі | `suspend fun refresh(): RefreshResult` |
 | Мережа, сховище | `NetworkMenuItem`, `PowerStore`, `ScheduleParser` |
 | Віджет, фон | `PowerWidget`, `PowerWidgetReceiver`, `PowerRefreshWorker` |
-| Усе, що показує функцію поза екраном | `PowerSurfaces` (interface) і `DefaultPowerSurfaces`; `sync()`: сигнал перемалювання + віджети + наступний alarm |
+| Усе, що показує функцію поза екраном | `PowerSurfaces` (interface) і `DefaultPowerSurfaces`; `sync()`: сигнал перемалювання + віджети + сповіщення зі станом + наступний alarm |
 
 ## Запуск додатка
 
@@ -91,10 +91,12 @@ interface AppStartTask { suspend fun onAppStart() }
 internal class PowerStartTask @Inject constructor(
     @ApplicationContext private val context: Context,
     private val repository: PowerRepository,
+    private val notifier: PowerNotifier,
     private val surfaces: PowerSurfaces,
     @ApplicationScope private val scope: CoroutineScope
 ) : AppStartTask {
     override suspend fun onAppStart() {
+        notifier.createChannels()
         PowerRefreshWorker.schedule(WorkManager.getInstance(context))
         // Launched, not awaited: a start task must not wait for the network. Launched before the
         // inline sync() so that a redraw that throws here does not cost this start its data refresh.
@@ -162,7 +164,7 @@ dependencies {                                // only what the convention plugin
 
 ## Залежності: Hilt
 
-- `@HiltAndroidApp` в `app`, `@HiltViewModel` у ViewModel, `di/PowerModule.kt` з `@Binds` для репозиторію, `PowerSurfaces` (інтерфейс → `DefaultPowerSurfaces`) і стартової задачі та `@Provides @Singleton` для сховища (`PowerStore`); із базою — ще й для бази та DAO.
+- `@HiltAndroidApp` в `app`, `@HiltViewModel` у ViewModel, `di/PowerModule.kt` з `@Binds` для репозиторію, `PowerSurfaces` (інтерфейс → `DefaultPowerSurfaces`), `PowerNotifier` (інтерфейс → `DefaultPowerNotifier`) і стартової задачі та `@Provides @Singleton` для сховища (`PowerStore`); із базою — ще й для бази та DAO.
 - Worker: `@HiltWorker` + `@AssistedInject`. `NeoApplication` реалізує `Configuration.Provider` з `HiltWorkerFactory`, стандартний ініціалізатор WorkManager прибрано з маніфесту.
 - Glance-віджет не підтримує ін'єкцію: `EntryPointAccessors.fromApplication(context, PowerWidgetEntryPoint::class.java)`.
 - Receiver: `@AndroidEntryPoint`.

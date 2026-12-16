@@ -56,7 +56,7 @@ internal class PowerViewModel @Inject constructor(
             } finally {
                 refreshing.value = false
             }
-            surfaces.sync()          // widgets and the alarm must follow what the screen just loaded
+            surfaces.sync()          // widgets, the status notification and the alarm must follow what the screen just loaded
         }
     }
 

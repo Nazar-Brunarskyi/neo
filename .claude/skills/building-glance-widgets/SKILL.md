@@ -77,7 +77,7 @@ Composable вмісту (`PowerWidgetContent`) — окрема функція �
 
 ## Хто оновлює віджет
 
-Усі шляхи ведуть в одне місце: `PowerSurfaces.sync()` викликає `PowerWidget().updateAll(context)` і переставляє alarm.
+Усі шляхи ведуть в одне місце: `PowerSurfaces.sync()` викликає `PowerWidget().updateAll(context)`, оновлює сповіщення зі станом (`notifier.sync()`) і переставляє alarm.
 
 | Коли | Хто викликає `sync()` |
 |---|---|
