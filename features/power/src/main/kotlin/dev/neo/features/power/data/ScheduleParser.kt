@@ -18,22 +18,26 @@ internal sealed interface ParsedSchedule {
     data class Published(val publication: Publication) : ParsedSchedule
 }
 
+// Only these tags end a line; "</br>" is how the old markup spells a break.
+private val BLOCK_TAG = Regex("""<\s*/?\s*(?:p|br|div|li|tr|h[1-6])\b[^>]*>""", RegexOption.IGNORE_CASE)
 private val TAG = Regex("<[^>]*>")
+private val SPACES = Regex("[ \t\u00A0]+")
 private val DATE_LINE = Regex("""^Графік.*\sна\s+(\d{2}\.\d{2}\.\d{4})""")
 private val AS_OF_LINE = Regex("""станом на\s+(\d{2}:\d{2}\s+\d{2}\.\d{2}\.\d{4})""")
 private val GROUP_LINE = Regex("""^Група\s+(\d\.\d)\.(.*)$""")
-private const val POWER_ON = "Електроенергія є."
+private val POWER_ON = Regex("""Електроенергія є ?\.?""")
 private const val POWER_OFF_PREFIX = "Електроенергії немає"
-private val INTERVALS = Regex("""з \d{2}:\d{2} до \d{2}:\d{2}(, з \d{2}:\d{2} до \d{2}:\d{2})*\.""")
+private val INTERVALS = Regex("""з \d{2}:\d{2} до \d{2}:\d{2}( ?, з \d{2}:\d{2} до \d{2}:\d{2})* ?\.?""")
 private val INTERVAL = Regex("""з (\d{2}):(\d{2}) до (\d{2}):(\d{2})""")
 private val DATE_FORMAT = DateTimeFormatter.ofPattern("dd.MM.yyyy")
 private val AS_OF_FORMAT = DateTimeFormatter.ofPattern("HH:mm dd.MM.yyyy")
 
 /** Never throws: anything it cannot read is dropped, so one bad line cannot hide the rest. */
 internal fun parseSchedule(rawHtml: String): ParsedSchedule {
-    // Lines, not markup: the site's tags vary between years, the text does not.
-    val lines = rawHtml.replace(TAG, "\n").replace("&nbsp;", " ").lines()
-        .map { it.trim() }
+    // Lines, not markup: the site's tags vary between years, the text does not. An inline tag such as
+    // <b> can sit inside a line, so only block tags end one; runs of spaces become one before matching.
+    val lines = rawHtml.replace(BLOCK_TAG, "\n").replace(TAG, "").replace("&nbsp;", " ").lines()
+        .map { it.replace(SPACES, " ").trim() }
         .filter { it.isNotEmpty() }
     if (lines.isEmpty()) return ParsedSchedule.Empty
 
@@ -69,7 +73,7 @@ private fun parseAsOf(text: String): LocalDateTime? = try {
 
 /** Null when the text is not understood, so the caller drops the whole group. */
 private fun parseGroupBody(body: String): List<Outage>? {
-    if (body == POWER_ON) return emptyList()
+    if (POWER_ON.matches(body)) return emptyList()
     if (!body.startsWith(POWER_OFF_PREFIX)) return null
     val list = body.removePrefix(POWER_OFF_PREFIX).trim()
     if (!INTERVALS.matches(list)) return null

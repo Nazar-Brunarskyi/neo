@@ -3,15 +3,17 @@ package dev.neo.features.power.data
 import dev.neo.features.power.fixtureRawHtml
 import dev.neo.features.power.model.Outage
 import dev.neo.features.power.model.POWER_GROUPS
+import java.time.LocalDate
+import java.time.LocalDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.LocalDate
-import java.time.LocalDateTime
 
 private fun published(html: String) = (parseSchedule(html) as ParsedSchedule.Published).publication
+
 private val todayHtml = fixtureRawHtml("today-item-238.json")
 private val line31 = "Група 3.1. Електроенергії немає з 06:00 до 09:30, з 16:30 до 20:00."
 
@@ -51,8 +53,10 @@ internal class ScheduleParserTest {
         assertEquals(ParsedSchedule.Empty, parseSchedule("<div><p></p></div>"))
     }
 
-    @Test fun `text without the date line is unreadable`() =
-        assertEquals(ParsedSchedule.Unreadable, parseSchedule("<div><p>Технічні роботи на сайті</p><p>$line31</p></div>"))
+    @Test fun `text without the date line is unreadable`() = assertEquals(
+        ParsedSchedule.Unreadable,
+        parseSchedule("<div><p>Технічні роботи на сайті</p><p>$line31</p></div>")
+    )
 
     @Test fun `a broken group line drops only that group`() {
         for (broken in listOf(
@@ -78,4 +82,48 @@ internal class ScheduleParserTest {
             "<span>Група 9.9. Електроенергія є.</span></section>"
         assertEquals(mapOf("3.1" to listOf(Outage(360, 570), Outage(990, 1200))), published(html).groups) // 9.9 is not a group
     }
+
+    @Test fun `an inline tag around the group label does not split the line`() =
+        assertGroup31Read(todayHtml.replaceChecked("<p>Група 3.1. ", "<p><b>Група 3.1.</b> "))
+
+    @Test fun `an inline tag around a time does not split the line`() = assertGroup31Read(
+        todayHtml.replaceChecked("з 06:00 до 09:30, з 16:30", "з <span>06:00</span> до 09:30, з 16:30")
+    )
+
+    @Test fun `runs of spaces, tabs and non-breaking spaces count as one space`() {
+        val spaced = "Група 3.1.  Електроенергії\u00A0немає з&nbsp;06:00 до\t09:30,  з 16:30 до 20:00."
+        assertGroup31Read(todayHtml.replaceChecked(line31, spaced))
+    }
+
+    @Test fun `the final period of a group line is optional`() =
+        assertGroup31Read(todayHtml.replaceChecked(line31, line31.removeSuffix(".")))
+
+    @Test fun `a space before a comma or the final period is tolerated`() = assertGroup31Read(
+        todayHtml.replaceChecked(line31, "Група 3.1. Електроенергії немає з 06:00 до 09:30 , з 16:30 до 20:00 .")
+    )
+
+    @Test fun `power on without the final period is read`() {
+        val html = fixtureRawHtml("archive-563-all-clear.json")
+            .replaceChecked("Група 3.1. Електроенергія є.", "Група 3.1. Електроенергія є")
+        assertEquals(emptyList<Outage>(), published(html).groups["3.1"])
+    }
+
+    @Test fun `block tags alone still end lines`() {
+        val p = published(todayHtml.replaceChecked("\n", ""))
+        assertEquals(12, p.groups.size)
+        assertEquals(LocalDateTime.of(2026, 12, 15, 21, 32), p.asOf)
+    }
+}
+
+private fun assertGroup31Read(html: String) {
+    val p = published(html)
+    assertEquals(listOf(Outage(360, 570), Outage(990, 1200)), p.groups["3.1"])
+    assertEquals(12, p.groups.size)
+}
+
+/** Replaces every match, failing when there is none: a replacement that misses tests nothing. */
+private fun String.replaceChecked(old: String, new: String): String {
+    val result = replace(old, new)
+    assertNotEquals("\"$old\" is not in the fixture", this, result)
+    return result
 }
