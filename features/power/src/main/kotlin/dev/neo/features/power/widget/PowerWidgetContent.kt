@@ -27,6 +27,7 @@ import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
+import androidx.glance.layout.wrapContentSize
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
@@ -188,7 +189,9 @@ private fun Countdown(context: Context, clock: Clock, target: Instant, palette: 
         setTextColor(R.id.power_countdown, palette.content.toArgb())
         setTextViewTextSize(R.id.power_countdown, TypedValue.COMPLEX_UNIT_SP, sizeSp.toFloat())
     }
-    AndroidRemoteViews(views)
+    // Glance wraps the views in a frame that fills its parent unless a size is given, which pushes
+    // everything below the countdown out of the widget.
+    AndroidRemoteViews(views, modifier = GlanceModifier.wrapContentSize())
 }
 
 private fun Phrase.resolve(context: Context): String = context.getString(id, *args.toTypedArray())

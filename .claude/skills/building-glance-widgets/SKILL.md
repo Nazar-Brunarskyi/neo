@@ -107,8 +107,12 @@ AndroidRemoteViews(
         setTextColor(R.id.power_countdown, palette.content.toArgb())
         setTextViewTextSize(R.id.power_countdown, TypedValue.COMPLEX_UNIT_SP, sizeSp.toFloat())
     },
+    // Without a size the wrapper frame fills its parent and pushes everything below out of the widget.
+    modifier = GlanceModifier.wrapContentSize(),
 )
 ```
+
+- `AndroidRemoteViews` завжди отримує розмір у `modifier`. Glance загортає його в рамку `glance_frame` (`match_parent` на `match_parent`) і змінює її розмір, тільки якщо в модифікаторі є ширина чи висота. Без них рамка в `Column` забирає всю решту висоти, і все, що нижче, зникає (так було у версії 0.3.0: під відліком не було рядка і смужки доби).
 
 - `Chronometer` показує `ХХ:СС`, а від години — `Г:ХХ:СС`. Він збивається після перезавантаження до наступного оновлення і не зупиняється на нулі. Тому поруч завжди є абсолютний час і alarm на межу.
 - `GlanceTheme` не діє всередині XML-розмітки. Для статичної розмітки без коду (запасне повідомлення про помилку) колір тексту бери із системного атрибута (`?android:attr/textColorPrimary`).
@@ -176,6 +180,7 @@ AndroidRemoteViews(
 | Статус не перемкнувся на межі | Час узято як `Instant.now()`, а не як стан; alarm не переставлено; або `sync()` не підняв `PowerRedrawSignal`, а сесія жива |
 | Блимає | One-time робота з `onUpdate` чи `provideGlance` |
 | Зникла частина елементів | Понад 10 дітей у контейнері |
+| Зникло все, що нижче відліку | `AndroidRemoteViews` без розміру в `modifier`: рамка зайняла всю висоту |
 | Сірий після зупинки додатка | Стартова задача не викликала `sync()` |
 
 Стан віджетів на телефоні: `adb shell dumpsys appwidget`.
