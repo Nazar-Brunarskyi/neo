@@ -3,6 +3,7 @@ package dev.neo.features.power.work
 import android.content.Context
 import androidx.glance.appwidget.updateAll
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.neo.features.power.widget.PowerRedrawSignal
 import dev.neo.features.power.widget.PowerWidget
 import javax.inject.Inject
 
@@ -13,11 +14,19 @@ internal interface PowerSurfaces {
 
 internal class DefaultPowerSurfaces @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val alarm: PowerBoundaryAlarm
+    private val alarm: PowerBoundaryAlarm,
+    private val redrawSignal: PowerRedrawSignal
 ) : PowerSurfaces {
 
     override suspend fun sync() {
-        PowerWidget().updateAll(context)
-        alarm.scheduleNext()
+        // A live session ignores updateAll() for its clock, so it needs the signal; updateAll() is
+        // still needed to start a session when none is alive.
+        redrawSignal.bump()
+        try {
+            PowerWidget().updateAll(context)
+        } finally {
+            // A widget that fails to redraw must not also cost the next boundary's alarm.
+            alarm.scheduleNext()
+        }
     }
 }

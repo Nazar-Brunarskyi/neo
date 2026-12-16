@@ -20,11 +20,12 @@ internal class PowerStartTask @Inject constructor(
 
     override suspend fun onAppStart() {
         PowerRefreshWorker.schedule(WorkManager.getInstance(context))
-        surfaces.sync()
-        // Launched, not awaited: a start task must not wait for the network.
+        // Launched, not awaited: a start task must not wait for the network. Launched before the
+        // inline sync() so that a redraw that throws here does not cost this start its data refresh.
         scope.launch {
             repository.refresh()
             surfaces.sync()
         }
+        surfaces.sync()
     }
 }

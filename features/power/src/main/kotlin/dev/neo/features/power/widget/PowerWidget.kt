@@ -27,14 +27,19 @@ internal class PowerWidget : GlanceAppWidget() {
         val deps = EntryPointAccessors.fromApplication(context, PowerWidgetEntryPoint::class.java)
         val repository = deps.powerRepository()
         val clock = deps.clock()
+        val redrawSignal = deps.redrawSignal()
         // Read once before provideContent: the widget never flashes "loading" over known data.
         val initial = repository.observePower().first()
 
         provideContent {
             // Keep observing: update() does not restart a live session, so a single read goes stale.
             val data by repository.observePower().collectAsState(initial)
+            // update() does not move "now" in a live session, and delay() below stands still while the
+            // phone sleeps; sync() bumps this so a boundary alarm after a sleep still restarts the block.
+            val tick by redrawSignal.generation.collectAsState()
             // Time is state too: a plain clock.instant() would keep the old status after a boundary.
-            val now by produceState(clock.instant(), data) {
+            // The block sets "now" at its top, so every restart (new data or a tick) reads the clock again.
+            val now by produceState(clock.instant(), data, tick) {
                 value = clock.instant()
                 while (true) {
                     val next = nextRedrawAfter(data, value) ?: break

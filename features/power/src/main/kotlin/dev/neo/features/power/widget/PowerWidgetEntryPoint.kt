@@ -13,4 +13,6 @@ internal interface PowerWidgetEntryPoint {
     fun powerRepository(): PowerRepository
 
     fun clock(): Clock
+
+    fun redrawSignal(): PowerRedrawSignal
 }
