@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
     <application
         android:name=".NeoApplication"
         android:allowBackup="false"
@@ -25,6 +27,15 @@
                 <data android:scheme="neo" />
             </intent-filter>
         </activity>
+
+        <!-- Starts the process after a reboot so that start tasks restore alarms, work and widgets. -->
+        <receiver
+            android:name=".BootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
 
         <!-- WorkManager is configured in NeoApplication so that workers can receive injected dependencies. -->
         <provider

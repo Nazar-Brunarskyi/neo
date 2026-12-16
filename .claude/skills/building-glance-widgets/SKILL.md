@@ -18,22 +18,27 @@ internal class PowerWidget : GlanceAppWidget() {
         val deps = EntryPointAccessors.fromApplication(context, PowerWidgetEntryPoint::class.java)
         val repository = deps.powerRepository()
         val clock = deps.clock()
+        val redrawSignal = deps.redrawSignal()
         // Read once before provideContent: the widget never flashes "loading" over known data.
-        val initial = repository.observeSchedule().first()
+        val initial = repository.observePower().first()
 
         provideContent {
             // Keep observing: update() does not restart a live session, so a single read goes stale.
-            val schedule by repository.observeSchedule().collectAsState(initial)
-            // Time is state too. On a live session update() re-runs nothing whose inputs did not change,
-            // so a plain Instant.now() here would keep the old status after a boundary.
-            val now by produceState(clock.instant(), schedule) {
+            val data by repository.observePower().collectAsState(initial)
+            // update() does not move "now" in a live session, and delay() below stands still while the
+            // phone sleeps; sync() bumps this so a boundary alarm after a sleep still restarts the block.
+            val tick by redrawSignal.generation.collectAsState()
+            // Time is state too: a plain clock.instant() would keep the old status after a boundary.
+            // The block sets "now" at its top, so every restart (new data or a tick) reads the clock again.
+            val now by produceState(clock.instant(), data, tick) {
+                value = clock.instant()
                 while (true) {
-                    val next = schedule?.nextChangeAfter(value) ?: break
+                    val next = nextRedrawAfter(data, value) ?: break
                     delay(Duration.between(clock.instant(), next).toMillis().coerceAtLeast(0) + 1)
                     value = clock.instant()
                 }
             }
-            GlanceTheme { PowerWidgetContent(schedule, now) }
+            PowerWidgetContent(data, now, clock)   // calls powerStatus(data, now); NeoWidgetScaffold supplies GlanceTheme
         }
     }
 }
@@ -47,12 +52,21 @@ internal class PowerWidgetReceiver : GlanceAppWidgetReceiver() {
 internal interface PowerWidgetEntryPoint {
     fun powerRepository(): PowerRepository
     fun clock(): Clock
+    fun redrawSignal(): PowerRedrawSignal
+}
+
+// A @Singleton tick; PowerSurfaces.sync() bumps it before updateAll().
+@Singleton
+internal class PowerRedrawSignal @Inject constructor() {
+    private val state = MutableStateFlow(0)
+    val generation: StateFlow<Int> = state.asStateFlow()
+    fun bump() { state.update { it + 1 } }
 }
 ```
 
-Поведінку живої сесії (час як стан) взято з вихідного коду Glance і ще не перевірено на телефоні. Перший віджет перевір так: онови дані, і менш ніж за 45 секунд до межі подивись, чи статус перемкнувся.
+Чому є `PowerRedrawSignal`: за вихідним кодом Glance 1.2.0 `update()`/`updateAll()` на живій сесії не перекомпоновує те, чиї входи не змінилися, а `delay()` у `produceState` стоїть, поки телефон спить. Без сигналу час-лише зміна (межа графіка) могла б загубитися, доки сесія жива. Тому `sync()` піднімає сигнал перед `updateAll`, а сигнал є ключем `produceState`. Це так збудовано в коді; чи справді віджет перемальовується після справжнього сну, **ще не перевірено на телефоні**. Телефон на USB-кабелі не засинає й не переходить у doze, тож цю перевірку роби на відключеному телефоні або з примусовим idle. Перший віджет перевір так: онови дані, і менш ніж за 45 секунд до межі подивись, чи статус перемкнувся.
 
-Composable вмісту (`PowerWidgetContent`) — окрема функція поза класом. Статус рахують ті самі чисті функції з `model/`, що й на екрані.
+Composable вмісту (`PowerWidgetContent`) — окрема функція поза класом. Статус рахують ті самі чисті функції з `model/`, що й на екрані (`powerStatus(data, now)`, `nextRedrawAfter(data, value)`).
 
 **Не перейменовуй і не переміщуй клас Receiver після того, як версія з ним потрапила на телефон: уже розміщені віджети зникнуть.**
 
@@ -89,12 +103,16 @@ AndroidRemoteViews(
     RemoteViews(context.packageName, R.layout.power_widget_countdown).apply {
         setChronometerCountDown(R.id.power_countdown, true)
         setChronometer(R.id.power_countdown, SystemClock.elapsedRealtime() + millisLeft, null, true)
+        // Set in code: GlanceTheme does not reach into XML.
+        setTextColor(R.id.power_countdown, palette.content.toArgb())
+        setTextViewTextSize(R.id.power_countdown, TypedValue.COMPLEX_UNIT_SP, sizeSp.toFloat())
     },
 )
 ```
 
 - `Chronometer` показує `ХХ:СС`, а від години — `Г:ХХ:СС`. Він збивається після перезавантаження до наступного оновлення і не зупиняється на нулі. Тому поруч завжди є абсолютний час і alarm на межу.
-- `GlanceTheme` не діє всередині XML-розмітки: колір тексту там бери із системного атрибута (`?android:attr/textColorPrimary`).
+- `GlanceTheme` не діє всередині XML-розмітки. Для статичної розмітки без коду (запасне повідомлення про помилку) колір тексту бери із системного атрибута (`?android:attr/textColorPrimary`).
+- Колір і розмір тексту `Chronometer` задаються в коді (`setTextColor`, `setTextViewTextSize`), бо `GlanceTheme` не діє всередині XML; розмітка `power_widget_countdown.xml` не задає ні того, ні іншого.
 - Якщо наступна межа невідома, покажи статус без відліку.
 
 ## Обмеження розмітки
@@ -102,13 +120,14 @@ AndroidRemoteViews(
 - Тільки composable з `androidx.glance.*`. `Text`, `Row`, `Column` з `androidx.compose.*` у віджеті не працюють — перевіряй імпорти.
 - Не більше 10 дочірніх елементів у `Row` чи `Column`: решта мовчки зникає. Групуй у вкладені контейнери.
 - Немає Canvas, анімацій, жестів, власних шрифтів.
-- Картинки — ресурси або вектор. Великі bitmap на Android 17 кидають виняток.
+- Картинки — ресурси або вектор. Великі bitmap кидають виняток, тому код малює лише малий bitmap з обмеженою шириною (смуга доби: `renderDayStrip`, `MAX_STRIP_WIDTH_PX`) і показує його через `Image(ImageProvider(bitmap))`; перемикач `SHOW_DAY_STRIP` вимикає смугу. Як цей bitmap поводиться на телефоні, **ще не перевірено**.
 
 ## Вигляд
 
 - Рамку дає `NeoWidgetScaffold` з `core:widget`: `GlanceTheme`, фон `GlanceTheme.colors.widgetBackground`, кут `android.R.dimen.system_app_widget_background_radius`, внутрішній відступ. Зовнішніх відступів немає: вміст займає всю клітинку.
-- Стани «немає даних» і «помилка» — `WidgetMessage` з `core:widget`.
-- Кольори тільки з теми.
+- Простий стан «немає даних» чи «помилка» — `WidgetMessage` з `core:widget`. Віджет «Світло» його не вживає: його сірі стани («Обери групу», «Завантажую графік…», «Графіка немає») — власна модель `powerWidgetModel(status)` з `WidgetTone` (`On`, `Off`, `Neutral`), а сам збій малювання ловить `onCompositionError`.
+- Кольори — з теми, крім кольорів станів із `core:ui` (`NeoStateColors`): їх передають рамці як `NeoWidgetScaffold(background = ColorProvider(palette.background))`, а текст у віджеті бере `palette.content`.
+- Розмітку вибирає висота: `SizeMode.Exact` і `LocalSize.current.height >= LARGE_LAYOUT_MIN_HEIGHT` дають велику розмітку (з добовою смугою), менша висота — малу. Сірі стани завжди малюються малою розміткою.
 - Як One UI малює кути, стоси й прозорість, у документації не описано. Кожен новий віджет перевіряється на самому телефоні.
 
 ## Натискання
@@ -119,9 +138,9 @@ AndroidRemoteViews(
 
 ## Порожньо і помилки
 
-- Власні стани в розмітці: «Обери групу в NeO», «Немає даних». Порожній стан каже, що зробити.
+- Власні стани в моделі віджета: «Обери групу» + «відкрий NeO», «Завантажую графік…», «Графіка немає». Порожній стан каже, що зробити.
 - Останні відомі дані кращі за «завантаження».
-- Перевизнач `onCompositionError`: запиши помилку в лог і покажи статичну розмітку з текстом «Відкрий NeO». Інакше власник бачить «Can't show content».
+- Перевизнач `onCompositionError`: запиши помилку в лог і покажи статичну розмітку (`power_widget_error.xml`) з текстом «Відкрий NeO». Інакше власник бачить «Can't show content».
 
 ## Маніфест і provider XML
 
@@ -154,7 +173,7 @@ AndroidRemoteViews(
 |---|---|
 | Застряг на завантаженні | `provideGlance` впав або завис до `provideContent` |
 | Дані застарілі | Не викликано `sync()` після запису, або дані прочитано один раз |
-| Статус не перемкнувся на межі | Час узято як `Instant.now()`, а не як стан; або alarm не переставлено |
+| Статус не перемкнувся на межі | Час узято як `Instant.now()`, а не як стан; alarm не переставлено; або `sync()` не підняв `PowerRedrawSignal`, а сесія жива |
 | Блимає | One-time робота з `onUpdate` чи `provideGlance` |
 | Зникла частина елементів | Понад 10 дітей у контейнері |
 | Сірий після зупинки додатка | Стартова задача не викликала `sync()` |

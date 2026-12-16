@@ -24,3 +24,5 @@ include(":core:update")
 include(":core:widget")
 
 include(":features:home")
+include(":features:power")
+include(":features:settings")

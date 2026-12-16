@@ -11,14 +11,18 @@ description: Use when writing or changing a Jetpack Compose screen, composable, 
 
 ```kotlin
 internal sealed interface PowerUiState {
-    data object Loading : PowerUiState
-    data object NoGroup : PowerUiState                                   // the owner has not chosen a group
-    data class NoData(val isRefreshing: Boolean) : PowerUiState          // group chosen, nothing loaded yet
+    data object Loading : PowerUiState                  // the store has not answered yet
+    data object NoGroup : PowerUiState                  // the owner has not chosen a group
     data class Content(
-        val powerIsOn: Boolean,
-        val nextChangeAt: String?,      // formatted "14:00"; null when no change is known
+        val group: String,
+        val kind: PowerKind,            // grey kinds (not loaded, load failed, ...) are kinds, not separate states
+        val countdown: Countdown?,      // only for the timed kinds
+        val untilTime: String?,         // formatted "16:00", Europe/Kyiv
+        val stale: Stale?,              // old data stay on screen, this only adds a note
+        val today: DayUi,
+        val tomorrow: DayUi,
         val isRefreshing: Boolean,
-        val refreshFailed: Boolean,     // cached data stays on screen, this only adds a note
+        // ... untilTomorrow, asOf
     ) : PowerUiState
 }
 
@@ -28,60 +32,80 @@ internal class PowerViewModel @Inject constructor(
     private val surfaces: PowerSurfaces,
     private val clock: Clock,
 ) : ViewModel() {
-    private data class Refresh(val inProgress: Boolean = false, val failed: Boolean = false)
+    private val refreshing = MutableStateFlow(false)
 
-    private val refresh = MutableStateFlow(Refresh())
-    private val timeFormat = DateTimeFormatter.ofPattern("HH:mm").withZone(clock.zone)
-
-    // State that depends on the clock: emit now, then again each time a boundary passes.
-    private val now: Flow<Instant> = repository.observeSchedule().transformLatest { schedule ->
+    // Schedule boundaries sit on :00 and :30, so a tick on every whole minute is enough to switch state on time.
+    private val now: Flow<Instant> = flow {
         while (true) {
-            val current = clock.instant()
-            emit(current)
-            val next = schedule?.nextChangeAfter(current) ?: break
-            delay(Duration.between(current, next).toMillis() + 1)
+            emit(clock.instant())
+            delay(MINUTE_MILLIS - clock.millis() % MINUTE_MILLIS + 1)
         }
     }
 
     val uiState: StateFlow<PowerUiState> =
-        combine(repository.group, repository.observeSchedule(), now, refresh, ::toUiState)
+        combine(repository.observePower(), now, refreshing, ::toUiState)
             .onStart { refresh() }   // runs on first open and on return after more than 5 s away
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PowerUiState.Loading)
 
     fun refresh() {
-        if (refresh.value.inProgress) return
+        if (refreshing.value) return
+        refreshing.value = true
         viewModelScope.launch {
-            refresh.value = Refresh(inProgress = true)
-            val result = repository.refresh()
-            refresh.value = Refresh(failed = result is RefreshResult.Retryable || result is RefreshResult.Failed)
+            try {
+                repository.refresh()
+            } finally {
+                refreshing.value = false
+            }
             surfaces.sync()          // widgets and the alarm must follow what the screen just loaded
         }
     }
 
-    private fun toUiState(group: String?, schedule: Schedule?, now: Instant, refresh: Refresh) = when {
-        group == null -> PowerUiState.NoGroup
-        schedule == null -> PowerUiState.NoData(refresh.inProgress)
-        else -> PowerUiState.Content(
-            powerIsOn = schedule.isPowerOnAt(now),
-            nextChangeAt = schedule.nextChangeAfter(now)?.let(timeFormat::format),
-            isRefreshing = refresh.inProgress,
-            refreshFailed = refresh.failed,
-        )
+    fun selectGroup(group: String) {
+        viewModelScope.launch {
+            repository.selectGroup(group)
+            surfaces.sync()
+            refresh()
+        }
+    }
+
+    private fun toUiState(data: PowerData, now: Instant, isRefreshing: Boolean): PowerUiState {
+        val group = data.group ?: return PowerUiState.NoGroup
+        val status = powerStatus(data, now)       // pure function of the data and "now", shared with the widget
+        // ... Content(group, status.kind, countdown from status.until, day lists, isRefreshing)
     }
 }
 
 // Stateful: collects state. Called from the entry function only.
 @Composable
-internal fun PowerScreen(viewModel: PowerViewModel = hiltViewModel()) {
+internal fun PowerScreen(onBack: () -> Unit, viewModel: PowerViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    PowerScreen(uiState = uiState, onRefresh = viewModel::refresh)
+    // Picking a group is a state of this screen, not a destination, so Back returns to the section.
+    var pickingGroup by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = pickingGroup) { pickingGroup = false }
+
+    if (pickingGroup) {
+        GroupPickerScreen(
+            selected = (uiState as? PowerUiState.Content)?.group,
+            onGroupSelected = { group ->
+                viewModel.selectGroup(group)
+                pickingGroup = false
+            },
+            onBack = { pickingGroup = false }
+        )
+    } else {
+        PowerScreen(uiState = uiState, onBack = onBack, onRetry = viewModel::refresh, onPickGroup = { pickingGroup = true } /* ... */)
+    }
 }
 
 // Stateless: previewed and tested.
 @Composable
 internal fun PowerScreen(
     uiState: PowerUiState,
-    onRefresh: () -> Unit,
+    canPinWidget: Boolean,
+    onBack: () -> Unit,
+    onRetry: () -> Unit,
+    onPickGroup: () -> Unit,
+    onAddWidget: () -> Unit,
     modifier: Modifier = Modifier,
 ) { /* Scaffold + when (uiState) { ... } */ }
 ```
@@ -91,9 +115,10 @@ internal fun PowerScreen(
 - Взаємовиключні стани — `sealed interface`. Поля, що існують одночасно, — `data class`.
 - У стані лежать готові для показу значення: булеві прапорці, відформатований час, короткі рядки-елементи списку. Сирі моделі з `Instant` у composable не йдуть.
 - «Ще нічого не завантажено» і «даних немає» — різні стани. Порожній кеш не можна показувати як «усе добре».
-- Екран показує кеш, навіть якщо оновлення не вдалося: помилка оновлення — це поле в `Content`, а не окремий екран помилки поверх даних.
-- Те, що залежить від годинника, рахується у ViewModel з потоку `now` (як у зразку), а не таймером у composable.
-- Оновлення за натисканням — прямий виклик `repository.refresh()` у `viewModelScope`, потім `surfaces.sync()`. Після будь-якої зміни даних чи налаштувань функції (наприклад вибору групи) теж викликай `surfaces.sync()`.
+- Екран показує збережене, навіть якщо оновлення не вдалося: окремого поля помилки оновлення в `Content` немає. Невдале оновлення з наявними даними лишає їх на екрані, можливо з позначкою `stale`. Невдале оновлення, коли нічого не збережено, дає сірий стан `LoadFailed`.
+- Те, що залежить від годинника, рахується у ViewModel з потоку `now` (як у зразку: тік на кожну хвилину), а не таймером у composable. «Зараз» береться тільки з `Clock`.
+- Підекран, який існує тільки всередині екрана (вибір групи), — стан екрана: `rememberSaveable` + `BackHandler`, а не маршрут `NavDisplay`.
+- Оновлення за натисканням — прямий виклик `repository.refresh()` у `viewModelScope`, потім `surfaces.sync()`; повторний виклик, поки триває попередній, ігнорується (`if (refreshing.value) return`). Після будь-якої зміни даних чи налаштувань функції теж викликай `surfaces.sync()`: вибір групи — це запис, `sync()`, потім `refresh()`.
 - Збирай через `collectAsStateWithLifecycle()`.
 - Одноразові події (повідомлення, перехід) — це теж стан: поле `message`, яке екран показує і гасить викликом `messageShown()`. Не `Channel` і не `SharedFlow`.
 - Не запускай корутини в `init` ViewModel.
@@ -127,7 +152,8 @@ Strong skipping увімкнено за замовчуванням, тому:
 
 ## Тема і системні панелі
 
-- Кольори — тільки ролі `MaterialTheme.colorScheme`, без hex у коді екранів.
+- Кольори — ролі `MaterialTheme.colorScheme`, без hex у коді екранів. Виняток — кольори станів «світло є / немає / невідомо»: вони фіксовані й однакові для екрана та віджета, беруться з `NeoStateColors` (`core:ui`), де єдине місце з hex.
+- Стрілка «назад» верхньої панелі — `NeoBackButton` з `core:ui`.
 - `enableEdgeToEdge()` в Activity, відступи — `innerPadding` від `Scaffold` або `WindowInsets.safeDrawing`.
 - Кнопка «назад» — `BackHandler`, не `onBackPressed`.
 
@@ -135,7 +161,7 @@ Strong skipping увімкнено за замовчуванням, тому:
 
 - Весь видимий текст — у `strings.xml`. Мова за замовчуванням — українська, перекладів немає.
 - Назви, коментарі й логи в коді — англійською.
-- Час показуй 24-годинним (`HH:mm`), зона — з `Clock`.
+- Час показуй 24-годинним (`HH:mm`). Звичайно зона — з `Clock`, але час, який публікує постачальник (межі відключень), показується в його фіксованій зоні `KYIV` (`Europe/Kyiv`), а не в зоні `Clock`: графік той самий, де б не був телефон. «Зараз» і тут тільки з `Clock`.
 - Кількості — `pluralStringResource`: українська має форми one / few / many / other.
 - ViewModel не тримає `Context`. Він віддає типізований стан, рядок з ресурсів підставляє екран.
 - Іконка зі змістом має `contentDescription`, декоративна — `null`.
@@ -152,9 +178,9 @@ Strong skipping увімкнено за замовчуванням, тому:
 | `collectAsState()` | `collectAsStateWithLifecycle()` |
 | ViewModel у дочірньому composable | Значення і лямбди |
 | `List<Outage>` з `Instant` у стані екрана | Готові для показу поля |
-| Порожній кеш показано як «світло є» | Окремий стан `NoData` |
+| Порожній кеш показано як «світло є» | Окремий сірий стан (`PowerKind.NotLoaded`, `LoadFailed`, `NoSchedule`) |
 | `LaunchedEffect(Unit)` зі старою лямбдою всередині | Ключі або `rememberUpdatedState` |
 | Текст рядком у коді | `stringResource` |
 | `viewModel()` без Hilt | `hiltViewModel()` |
-| Екран помилки, коли кеш є | `Content` з позначкою, що оновлення не вдалося |
+| Екран помилки, коли кеш є | `Content` з позначкою (`stale`), що дані застаріли |
 | Після оновлення з екрана віджет показує старе | `surfaces.sync()` |

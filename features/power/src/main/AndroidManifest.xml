@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Granted automatically; lets the boundary alarm fire on the exact minute. -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+
+    <application>
+        <!-- The class name is permanent: placed widgets are tied to it. -->
+        <receiver
+            android:name=".widget.PowerWidgetReceiver"
+            android:exported="false"
+            android:label="@string/power_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/power_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".work.PowerBoundaryReceiver"
+            android:exported="false" />
+    </application>
+
+</manifest>

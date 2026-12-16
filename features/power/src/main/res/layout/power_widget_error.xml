@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shown when the widget could not be drawn, instead of the system's "Can't show content". -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?android:attr/colorBackground"
+    android:gravity="center"
+    android:padding="16dp"
+    android:text="@string/power_widget_error"
+    android:textColor="?android:attr/textColorPrimary"
+    android:textSize="14sp" />

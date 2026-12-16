@@ -10,17 +10,20 @@ description: Use when creating or moving a Gradle module, feature folder, packag
 ## Модулі
 
 ```
-app/                      NeoApplication, MainActivity, NeoNavigation (NavDisplay), DeepLinks (neo://…)
-core/ui/                  NeoTheme і спільні composable
-core/data/                HttpClient, Json, Clock, диспетчери, @ApplicationScope, AppStartTask (RefreshResult додасть перша функція з даними)
-core/widget/              NeoWidgetScaffold, WidgetMessage: рамка віджета і стани «немає даних», «помилка»
+app/                      NeoApplication, MainActivity, NeoNavigation (NavDisplay), DeepLinks (neo://…), BootReceiver
+core/ui/                  NeoTheme, NeoStateColors (кольори станів «є / немає / невідомо»), NeoBackButton
+core/data/                HttpClient, Json, Clock, диспетчери, @ApplicationScope, AppStartTask
+core/widget/              NeoWidgetScaffold, WidgetMessage: рамка віджета і простий стан «немає даних» / «помилка»
 core/update/              самооновлення додатка
+features/home/            головний екран: список розділів, який передає `app`, шестерня, банер «Доступна версія»; віджет стану
+features/power/           «Світло»: екран, віджет, фонове оновлення, alarm на межу графіка
+features/settings/        «Налаштування NeO»: кнопка «Оновити», рядок «Робота у фоні»
 features/<назва>/         одна функція повністю
 build-logic/convention/   convention-плагіни Gradle
 gradle/libs.versions.toml усі версії
 ```
 
-Перелічене в `core/` створюється разом із каркасом, бо потрібне кожній функції. Правило «при другому використанні» стосується всього нового.
+Перелічене в `core/` створюється разом із каркасом, бо потрібне кожній функції. Правило «при другому використанні» стосується всього нового: `RefreshResult` лежить у `features/power`, доки друга функція не завантажує дані, і тоді переїжджає в `core:data`.
 
 Namespace: `dev.neo` для `app` (це й applicationId), `dev.neo.core.ui`, `dev.neo.features.power`.
 
@@ -32,7 +35,7 @@ Namespace: `dev.neo` для `app` (це й applicationId), `dev.neo.core.ui`, `d
 | `features:x` | тільки `core:*` |
 | `core:x` | тільки `core:*` |
 
-Функції не бачать одна одну. Перехід з однієї функції в іншу робить `app` через callback і id.
+Функції не бачать одна одну. Перехід з однієї функції в іншу робить `app` через callback і id. Так, `features:home` не знає про `features:power`: `app` передає їй список `HomeSection(id, title, onClick)` і callback `onOpenSettings`.
 
 Не створюй поділ api/impl, окремі `-test` модулі чи use case-класи. Use case з'являється, коли та сама логіка потрібна у двох ViewModel.
 
@@ -41,35 +44,39 @@ Namespace: `dev.neo` для `app` (це й applicationId), `dev.neo.core.ui`, `d
 ```
 features/power/src/main/
   AndroidManifest.xml      receiver-и функції та дозволи, потрібні тільки їй
-  res/                     кожен ресурс із префіксом функції: xml/power_widget_info.xml, power_status_on
+  res/                     кожен ресурс із префіксом функції: xml/power_widget_info.xml, layout/power_widget_error.xml
   kotlin/dev/neo/features/power/
-    model/       Schedule.kt, Outage.kt       чисті типи й чисті функції над ними
+    model/       Schedule.kt, PowerStatus.kt, DayTimeline.kt   чисті типи й чисті функції над ними
     data/        PowerRepository.kt           interface + DefaultPowerRepository
-                 PowerApi.kt, NetworkSchedule.kt
-                 PowerDatabase.kt, OutageDao.kt, ScheduleEntity.kt, OutageEntity.kt
-                 PowerSettings.kt             DataStore
-    ui/          PowerScreen.kt, PowerViewModel.kt (+ PowerUiState)
-    widget/      PowerWidget.kt, PowerWidgetReceiver.kt, PowerWidgetEntryPoint.kt
+                 RefreshResult.kt             лишається у функції, доки другій функції не потрібен
+                 PowerApi.kt, ScheduleParser.kt
+                 PowerStore.kt                DataStore: група, публікації на два дні (JSON), результат останньої перевірки
+    ui/          PowerScreen.kt, PowerViewModel.kt, PowerUiState.kt, GroupPickerScreen.kt, DayStrip.kt
+    widget/      PowerWidget.kt, PowerWidgetContent.kt, PowerWidgetModel.kt, PowerRedrawSignal.kt,
+                 PowerWidgetReceiver.kt, PowerWidgetEntryPoint.kt, DayStripBitmap.kt
     work/        PowerRefreshWorker.kt, PowerBoundaryAlarm.kt, PowerBoundaryReceiver.kt,
-                 PowerNotifier.kt, PowerSurfaces.kt, PowerStartTask.kt
+                 PowerSurfaces.kt (interface + DefaultPowerSurfaces), PowerStartTask.kt
     navigation/  PowerRoute.kt, PowerEntry.kt
     di/          PowerModule.kt
 ```
 
-- **Публічні тільки `PowerRoute` і `powerEntry()`.** Усе інше `internal`: моделі, репозиторій, ViewModel, екран, віджет, worker, Hilt-модуль. Hilt, WorkManager і маніфест працюють з `internal`-класами. Публічний клас з `internal`-типом у конструкторі не компілюється, тому винятків не роби.
-- Логіка, потрібна і екрану, і віджету, і alarm-у, — чисті функції в `model/`: `Schedule.isPowerOnAt(instant)`, `Schedule.nextChangeAfter(instant)`.
-- Функція володіє власним файлом бази (`power.db`) і власним файлом DataStore (`power_settings`).
-- Дозволи: `INTERNET` — у `core:data`; `POST_NOTIFICATIONS` — у `core:update` (поруч із першим сповіщенням); `RECEIVE_BOOT_COMPLETED` — в `app`, разом із `BootReceiver`, коли він з'явиться; специфічні (наприклад `USE_EXACT_ALARM`) — у маніфесті функції.
+Якщо функції потрібна база, замість `PowerStore` з'являються `PowerDatabase.kt`, `…Dao.kt`, `…Entity.kt` (Room), але `power` її не має: невеликий документ, що замінюється цілим, лежить у DataStore.
+
+- **Публічні тільки маршрут, entry-функція і типи параметрів entry-функції.** У `power` це `PowerRoute` і `powerEntry(onBack)`; у `home` — `HomeRoute`, `homeEntry(sections, onOpenSettings)` і `HomeSection` (її параметр). Усе інше `internal`: моделі, репозиторій, ViewModel, екран, віджет, worker, Hilt-модуль. Hilt, WorkManager і маніфест працюють з `internal`-класами. Публічний клас з `internal`-типом у конструкторі не компілюється, тому винятків не роби.
+- Логіка, потрібна і екрану, і віджету, і alarm-у, — чисті функції в `model/`: `powerStatus(data, now)`, `nextRedrawAfter(data, now)`, `outagesOn(data, date)`.
+- Функція володіє власним файлом DataStore (`power_settings`); якщо є база — і власним файлом бази.
+- Значки — власні векторні ресурси функції без `android:tint` (`power_ic_check.xml`, `home_ic_settings.xml`): композабл `Icon` фарбує їх сам. Бібліотеки іконок немає.
+- Дозволи: `INTERNET` — у `core:data`; `POST_NOTIFICATIONS` — у `core:update` (поруч із першим сповіщенням); `RECEIVE_BOOT_COMPLETED` — в `app`, разом із `BootReceiver`; специфічні (наприклад `USE_EXACT_ALARM`) — у маніфесті функції.
 
 | Що | Назва |
 |---|---|
 | Екран, стан | `PowerScreen`, `PowerViewModel`, `PowerUiState` |
 | Репозиторій | `PowerRepository`, `DefaultPowerRepository`, `FakePowerRepository` |
-| Потік даних | `fun observeSchedule(): Flow<Schedule?>` |
+| Потік даних | `fun observePower(): Flow<PowerData>` |
 | Оновлення з мережі | `suspend fun refresh(): RefreshResult` |
-| Мережа, база | `NetworkSchedule`, `OutageEntity`, `OutageDao` |
+| Мережа, сховище | `NetworkMenuItem`, `PowerStore`, `ScheduleParser` |
 | Віджет, фон | `PowerWidget`, `PowerWidgetReceiver`, `PowerRefreshWorker` |
-| Усе, що показує функцію поза екраном | `PowerSurfaces.sync()`: віджети + наступний alarm |
+| Усе, що показує функцію поза екраном | `PowerSurfaces` (interface) і `DefaultPowerSurfaces`; `sync()`: сигнал перемалювання + віджети + наступний alarm |
 
 ## Запуск додатка
 
@@ -82,25 +89,31 @@ interface AppStartTask { suspend fun onAppStart() }
 // features/power/work/PowerStartTask.kt, bound in PowerModule with @Binds @IntoSet
 internal class PowerStartTask @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val notifier: PowerNotifier,
+    private val repository: PowerRepository,
     private val surfaces: PowerSurfaces,
+    @ApplicationScope private val scope: CoroutineScope
 ) : AppStartTask {
     override suspend fun onAppStart() {
-        notifier.createChannels()
         PowerRefreshWorker.schedule(WorkManager.getInstance(context))
+        // Launched, not awaited: a start task must not wait for the network. Launched before the
+        // inline sync() so that a redraw that throws here does not cost this start its data refresh.
+        scope.launch {
+            repository.refresh()
+            surfaces.sync()
+        }
         surfaces.sync()
     }
 }
 
 // app: NeoApplication.onCreate, startTasks is an injected Set<AppStartTask>
-appScope.launch {
+startJob = appScope.launch {
     runStartTasks(startTasks) { task, error -> Log.e(TAG, "Start task failed: ${task::class.simpleName}", error) }
 }
 ```
 
 - Після оновлення додатка, перезавантаження телефона чи примусової зупинки процес стартує заново, тому стартова задача відновлює все. Окремого коду «після оновлення» у функції немає.
 - Задачі виконуються по черзі, і збій однієї не зупиняє інші (`runStartTasks`). Тому задача не може чекати вічно: нескінченний збір потоку запускай через `scope.launch` у `@ApplicationScope` (зразок — `HomeStartTask`).
-- `BootReceiver` ще не створено: WorkManager сам відновлює роботи після перезавантаження, а віджети система просить оновитись. Він знадобиться першій функції з alarm-ами: один receiver в `app`, який через `goAsync()` чекає завершення стартових задач. Функції власних boot-receiver-ів не мають.
+- `BootReceiver` — один на додаток, у `app`: власної логіки в ньому немає. Після `ACTION_BOOT_COMPLETED` стартує процес, стартові задачі відновлюють alarm-и, роботи й віджети, а receiver через `goAsync()` чекає `NeoApplication.startJob` не довше 8 с (`withTimeoutOrNull`), щоб система не вбила його посеред роботи. Функції власних boot-receiver-ів не мають.
 - Збій фонової корутини в `@ApplicationScope` не валить додаток: область створює `neoApplicationScope`, яка пише помилку в лог.
 - `core:data` дає `@ApplicationScope CoroutineScope` (для `Application` і receiver-ів) і `Clock`. `GlobalScope` не використовується.
 
@@ -134,7 +147,7 @@ android { namespace = "dev.neo.features.power" }
 
 dependencies {                                // only what the convention plugins do not add
     implementation(project(":core:widget"))   // brings Glance
-    implementation(libs.androidx.activity.compose) // only for permission or settings launchers
+    implementation(libs.androidx.activity.compose) // BackHandler, permission or settings launchers
     implementation(libs.androidx.work.runtime)
     implementation(libs.androidx.hilt.work)
     ksp(libs.androidx.hilt.compiler)          // needed by @HiltWorker
@@ -148,7 +161,7 @@ dependencies {                                // only what the convention plugin
 
 ## Залежності: Hilt
 
-- `@HiltAndroidApp` в `app`, `@HiltViewModel` у ViewModel, `di/PowerModule.kt` з `@Binds` для репозиторію і `@Provides` для бази, DAO та налаштувань.
+- `@HiltAndroidApp` в `app`, `@HiltViewModel` у ViewModel, `di/PowerModule.kt` з `@Binds` для репозиторію, `PowerSurfaces` (інтерфейс → `DefaultPowerSurfaces`) і стартової задачі та `@Provides @Singleton` для сховища (`PowerStore`); із базою — ще й для бази та DAO.
 - Worker: `@HiltWorker` + `@AssistedInject`. `NeoApplication` реалізує `Configuration.Provider` з `HiltWorkerFactory`, стандартний ініціалізатор WorkManager прибрано з маніфесту.
 - Glance-віджет не підтримує ін'єкцію: `EntryPointAccessors.fromApplication(context, PowerWidgetEntryPoint::class.java)`.
 - Receiver: `@AndroidEntryPoint`.
@@ -160,23 +173,56 @@ dependencies {                                // only what the convention plugin
 // features/power/navigation
 @Serializable data object PowerRoute : NavKey
 
-fun EntryProviderScope<NavKey>.powerEntry() {
-    entry<PowerRoute> { PowerScreen() }
+fun EntryProviderScope<NavKey>.powerEntry(onBack: () -> Unit) {
+    entry<PowerRoute> { PowerScreen(onBack = onBack) }
 }
 
-// app
+// app/NeoNavigation.kt
 val backStack = rememberNavBackStack(HomeRoute)
+
+// A double tap must not open the same screen twice.
+fun open(route: NavKey) {
+    if (backStack.lastOrNull() != route) backStack.add(route)
+}
+
 NavDisplay(
     backStack = backStack,
-    onBack = { backStack.removeLastOrNull() },
+    onBack = { popTop(backStack) },
     entryDecorators = listOf(
         rememberSaveableStateHolderNavEntryDecorator(),
-        rememberViewModelStoreNavEntryDecorator(),   // without it every ViewModel lives as long as the Activity
+        // Without it every ViewModel lives as long as the Activity.
+        rememberViewModelStoreNavEntryDecorator()
     ),
-    entryProvider = entryProvider { powerEntry() },
+    entryProvider = entryProvider {
+        homeEntry(
+            sections = listOf(HomeSection(id = "power", title = powerTitle, onClick = { open(PowerRoute) })),
+            onOpenSettings = { open(SettingsRoute) }
+        )
+        powerEntry(onBack = { popTo(backStack, PowerRoute) })
+        settingsEntry(onBack = { popTo(backStack, SettingsRoute) })
+    }
 )
+
+// app/DeepLinks.kt: an address becomes a route, a route becomes a stack with Home at the bottom
+internal fun routeForLink(scheme: String?, host: String?): NavKey? {
+    if (scheme != "neo") return null
+    return when (host) { "home" -> HomeRoute; "power" -> PowerRoute; "settings" -> SettingsRoute; else -> null }
+}
+internal fun stackFor(route: NavKey): List<NavKey> =
+    if (route == HomeRoute) listOf(HomeRoute) else listOf(HomeRoute, route)
+
+// Back from a top-bar arrow: pops only while the route is on top, so a second tap after the screen
+// is gone does not pop Home. System back never pops the last screen.
+internal fun popTo(stack: MutableList<NavKey>, route: NavKey) {
+    if (stack.lastOrNull() == route) stack.removeAt(stack.lastIndex)
+}
+internal fun popTop(stack: MutableList<NavKey>) {
+    if (stack.size > 1) stack.removeAt(stack.lastIndex)
+}
 ```
 
+- `NavDisplay` вимагає непорожнього back stack і падає на порожньому, тому жоден `onBack` не знімає екран безумовно: стрілка верхньої панелі йде через `popTo(stack, route)`, системна «назад» — через `popTop(stack)`.
+- Адреса з віджета чи сповіщення замінює стек на `stackFor(route)`: Home внизу, потрібний екран зверху.
 - Декоратор ViewModel потребує `androidx.lifecycle:lifecycle-viewmodel-navigation3`.
 - У маршрут клади тільки id, не об'єкти. Колбеки переходу в іншу функцію — параметри `powerEntry(...)`.
 - Віджет і сповіщення не бачать `MainActivity`. Вони відкривають екран адресою `neo://power` (`Intent.ACTION_VIEW` з `setPackage`), а `MainActivity` в `app` перетворює адресу на маршрут.
@@ -195,6 +241,7 @@ AGP 9.5.3 · Gradle 9.9.4 · Kotlin 2.5.0 · KSP 2.3.15 · Compose BOM 2026.12.0
 | Новий клас одразу в `core` «на майбутнє» | Залиш у функції, перенеси при другому використанні |
 | Версія прописана в `build.gradle.kts` | Тільки каталог версій |
 | Спільна база на всі функції | У кожної функції свій файл бази |
-| Публічний клас у функції | `internal`, крім маршруту та entry-функції |
+| Публічний клас у функції | `internal`, крім маршруту, entry-функції і типів її параметрів |
 | Реєстрація робіт чи каналів прямо в `NeoApplication` | `AppStartTask` функції |
 | `NavDisplay` без декоратора ViewModel | `rememberViewModelStoreNavEntryDecorator()` |
+| `onBack`, що знімає екран безумовно | `popTo(stack, route)` для стрілки, `popTop(stack)` для системної «назад»: `NavDisplay` падає на порожньому стеку |

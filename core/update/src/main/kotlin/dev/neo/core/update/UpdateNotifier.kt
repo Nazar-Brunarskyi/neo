@@ -35,7 +35,7 @@ internal class UpdateNotifier @Inject constructor(@ApplicationContext private va
         val open = PendingIntent.getActivity(
             context,
             0,
-            Intent(Intent.ACTION_VIEW, HOME_LINK.toUri()).setPackage(context.packageName),
+            Intent(Intent.ACTION_VIEW, SETTINGS_LINK.toUri()).setPackage(context.packageName),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
@@ -58,6 +58,6 @@ internal class UpdateNotifier @Inject constructor(@ApplicationContext private va
         const val CHANNEL_ID = "update"
         const val TAG = "update"
         const val NOTIFICATION_ID = 1
-        const val HOME_LINK = "neo://home"
+        const val SETTINGS_LINK = "neo://settings"
     }
 }
