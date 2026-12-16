@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.navigation3.runtime.NavKey
 import dev.neo.features.home.navigation.HomeRoute
 import dev.neo.features.power.navigation.PowerRoute
+import dev.neo.features.settings.navigation.SettingsRoute
 
 /**
  * Turns an address like neo://home into the screen it names. Widgets and notifications live in
@@ -18,6 +19,7 @@ internal fun routeForLink(scheme: String?, host: String?): NavKey? {
     return when (host) {
         "home" -> HomeRoute
         "power" -> PowerRoute
+        "settings" -> SettingsRoute
         else -> null
     }
 }

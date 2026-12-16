@@ -11,6 +11,7 @@ import androidx.navigation3.ui.NavDisplay
 import dev.neo.features.home.navigation.HomeRoute
 import dev.neo.features.home.navigation.homeEntry
 import dev.neo.features.power.navigation.powerEntry
+import dev.neo.features.settings.navigation.settingsEntry
 
 @Composable
 internal fun NeoNavigation(pendingRoute: NavKey?, onRouteOpened: () -> Unit) {
@@ -35,6 +36,7 @@ internal fun NeoNavigation(pendingRoute: NavKey?, onRouteOpened: () -> Unit) {
         entryProvider = entryProvider {
             homeEntry()
             powerEntry(onBack = { backStack.removeLastOrNull() })
+            settingsEntry(onBack = { backStack.removeLastOrNull() })
         }
     )
 }
