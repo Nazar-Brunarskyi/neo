@@ -65,6 +65,8 @@
     <string name="power_group_row">Група відключень</string>
     <string name="power_widget_row">Віджет на робочий стіл</string>
     <string name="power_widget_row_action">Додати</string>
+    <string name="power_lock_row">Відлік на заблокованому екрані</string>
+    <string name="power_lock_hint">Показує стан і відлік у Now bar. На телефоні має бути ввімкнено «Live notifications for all apps» у налаштуваннях розробника.</string>
     <string name="power_footer">Львівобленерго · графік станом на %1$s</string>
     <string name="power_footer_plain">Львівобленерго</string>
     <string name="power_group_picker_hint">Обери свою групу. Її номер Львівобленерго показує за адресою на своєму сайті.</string>

@@ -1,8 +1,12 @@
 package dev.neo.features.power.ui
 
 import android.appwidget.AppWidgetManager
+import android.Manifest
 import android.content.ComponentName
+import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +24,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -37,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.neo.core.ui.NeoBackButton
@@ -60,6 +66,11 @@ internal fun PowerScreen(onBack: () -> Unit, viewModel: PowerViewModel = hiltVie
     // Picking a group is a state of this screen, not a destination, so Back returns to the section.
     var pickingGroup by rememberSaveable { mutableStateOf(false) }
 
+    // The switch turns on only after the owner allows notifications; a refusal leaves it off.
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) viewModel.setLockScreenStatus(true)
+    }
+
     BackHandler(enabled = pickingGroup) { pickingGroup = false }
 
     if (pickingGroup) {
@@ -80,6 +91,15 @@ internal fun PowerScreen(onBack: () -> Unit, viewModel: PowerViewModel = hiltVie
             onPickGroup = { pickingGroup = true },
             onAddWidget = {
                 widgetManager.requestPinAppWidget(ComponentName(context, PowerWidgetReceiver::class.java), null, null)
+            },
+            onLockScreenStatusChange = { enabled ->
+                val allowed = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+                    PackageManager.PERMISSION_GRANTED
+                when {
+                    !enabled -> viewModel.setLockScreenStatus(false)
+                    allowed -> viewModel.setLockScreenStatus(true)
+                    else -> notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
             }
         )
     }
@@ -95,6 +115,7 @@ internal fun PowerScreen(
     onRetry: () -> Unit,
     onPickGroup: () -> Unit,
     onAddWidget: () -> Unit,
+    onLockScreenStatusChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Scaffold(
@@ -128,6 +149,7 @@ internal fun PowerScreen(
                 onRetry = onRetry,
                 onPickGroup = onPickGroup,
                 onAddWidget = onAddWidget,
+                onLockScreenStatusChange = onLockScreenStatusChange,
                 modifier = Modifier.fillMaxSize().padding(innerPadding)
             )
         }
@@ -141,6 +163,7 @@ private fun ContentBody(
     onRetry: () -> Unit,
     onPickGroup: () -> Unit,
     onAddWidget: () -> Unit,
+    onLockScreenStatusChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -193,6 +216,18 @@ private fun ContentBody(
                     onAddWidget
                 )
             }
+            SwitchRow(
+                title = stringResource(R.string.power_lock_row),
+                checked = state.lockScreenStatus,
+                onCheckedChange = onLockScreenStatusChange
+            )
+        }
+        if (state.lockScreenStatus) {
+            Text(
+                text = stringResource(R.string.power_lock_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
 
         val footer = when {
@@ -357,6 +392,20 @@ private fun SettingRow(title: String, value: String, onClick: () -> Unit) {
     }
 }
 
+@Composable
+private fun SwitchRow(title: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable { onCheckedChange(!checked) }
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(text = title, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+        // The row handles the tap, so the switch itself is display-only.
+        Switch(checked = checked, onCheckedChange = null)
+    }
+}
+
 private val previewStrip = listOf(
     StripSegment(0, 480, powerOn = true),
     StripSegment(480, 720, powerOn = false),
@@ -392,7 +441,8 @@ private fun previewContent(
         nowMinute = null
     ),
     asOf = if (withSchedule) "11:40" else null,
-    isRefreshing = false
+    isRefreshing = false,
+    lockScreenStatus = false
 )
 
 @Composable
@@ -404,7 +454,8 @@ private fun PreviewScreen(state: PowerUiState) {
             onBack = {},
             onRetry = {},
             onPickGroup = {},
-            onAddWidget = {}
+            onAddWidget = {},
+            onLockScreenStatusChange = {}
         )
     }
 }

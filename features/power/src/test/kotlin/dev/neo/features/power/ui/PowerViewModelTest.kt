@@ -137,4 +137,17 @@ internal class PowerViewModelTest {
         assertEquals(2, repository.refreshes)
         assertEquals(3, surfaces.syncs) // after the first refresh, after the choice, after the second refresh
     }
+
+    @Test fun `the lock screen switch is shown as saved`() = runTest(dispatcher) {
+        repository.current.value = repository.current.value.copy(lockScreenStatus = true)
+        assertTrue(open().content().lockScreenStatus)
+    }
+
+    @Test fun `turning the switch on saves it and redraws what is outside the screen`() = runTest(dispatcher) {
+        val viewModel = open()
+        val syncsBefore = surfaces.syncs
+        viewModel.setLockScreenStatus(true)
+        assertTrue(repository.current.value.lockScreenStatus)
+        assertEquals(syncsBefore + 1, surfaces.syncs)
+    }
 }
