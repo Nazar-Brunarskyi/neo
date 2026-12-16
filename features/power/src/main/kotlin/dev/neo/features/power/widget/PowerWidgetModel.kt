@@ -30,6 +30,22 @@ internal data class PowerWidgetModel(
 /** Below this height the widget has no room for the day strip and uses the small layout. */
 internal val LARGE_LAYOUT_MIN_HEIGHT: Dp = 120.dp
 
+/**
+ * The long status line under the countdown, shared by the widget and the screen. Null for grey kinds, which have
+ * their own wording. Timed kinds take the boundary time as the only argument.
+ */
+@StringRes
+internal fun statusLineRes(kind: PowerKind, untilTomorrow: Boolean): Int? = when (kind) {
+    PowerKind.OnUntil ->
+        if (untilTomorrow) R.string.power_line_on_until_tomorrow else R.string.power_line_on_until
+    PowerKind.OffUntil ->
+        if (untilTomorrow) R.string.power_line_off_until_tomorrow else R.string.power_line_off_until
+    PowerKind.OffAtLeastUntil -> R.string.power_line_off_at_least
+    PowerKind.OnNoOutagesToday -> R.string.power_line_no_outages_today
+    PowerKind.OnNothingPlanned -> R.string.power_line_nothing_planned
+    else -> null
+}
+
 private fun phrase(@StringRes id: Int, vararg args: String) = Phrase(id, args.toList())
 
 private fun grey(title: Int, line: Int? = null) =
@@ -55,7 +71,7 @@ internal fun powerWidgetModel(status: PowerStatus): PowerWidgetModel {
             status.until,
             null,
             phrase(if (tomorrow) R.string.power_short_on_until_tomorrow else R.string.power_short_on_until, time),
-            phrase(if (tomorrow) R.string.power_line_on_until_tomorrow else R.string.power_line_on_until, time),
+            longLine(status),
             phrase(R.string.power_label_on)
         )
         PowerKind.OnNoOutagesToday -> onWithoutTimer(R.string.power_line_no_outages_today)
@@ -65,7 +81,7 @@ internal fun powerWidgetModel(status: PowerStatus): PowerWidgetModel {
             status.until,
             null,
             phrase(if (tomorrow) R.string.power_short_off_until_tomorrow else R.string.power_short_off_until, time),
-            phrase(if (tomorrow) R.string.power_line_off_until_tomorrow else R.string.power_line_off_until, time),
+            longLine(status),
             phrase(R.string.power_label_off)
         )
         PowerKind.OffAtLeastUntil -> PowerWidgetModel(
@@ -73,7 +89,7 @@ internal fun powerWidgetModel(status: PowerStatus): PowerWidgetModel {
             status.until,
             null,
             phrase(R.string.power_line_off_at_least, time),
-            phrase(R.string.power_line_off_at_least, time),
+            longLine(status),
             phrase(R.string.power_label_off)
         )
     }
@@ -81,6 +97,9 @@ internal fun powerWidgetModel(status: PowerStatus): PowerWidgetModel {
     // Old data matter more than the boundary line, so the warning takes its place; the timer stays.
     return model.copy(shortLine = staleLine(stale), longLine = staleLine(stale))
 }
+
+private fun longLine(status: PowerStatus): Phrase? =
+    statusLineRes(status.kind, status.untilTomorrow)?.let { phrase(it, status.untilTime.orEmpty()) }
 
 private fun onWithoutTimer(@StringRes line: Int) = PowerWidgetModel(
     WidgetTone.On,

@@ -10,6 +10,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import dev.neo.features.home.navigation.HomeRoute
 import dev.neo.features.home.navigation.homeEntry
+import dev.neo.features.power.navigation.powerEntry
 
 @Composable
 internal fun NeoNavigation(pendingRoute: NavKey?, onRouteOpened: () -> Unit) {
@@ -17,9 +18,9 @@ internal fun NeoNavigation(pendingRoute: NavKey?, onRouteOpened: () -> Unit) {
 
     LaunchedEffect(pendingRoute) {
         if (pendingRoute == null) return@LaunchedEffect
-        // Home is always the bottom of the stack; any other screen sits on top of it exactly once.
-        backStack.removeAll { it != HomeRoute }
-        if (pendingRoute != HomeRoute) backStack.add(pendingRoute)
+        val stack = stackFor(pendingRoute)
+        backStack.clear()
+        backStack.addAll(stack)
         onRouteOpened()
     }
 
@@ -31,6 +32,9 @@ internal fun NeoNavigation(pendingRoute: NavKey?, onRouteOpened: () -> Unit) {
             // Without it every ViewModel lives as long as the Activity.
             rememberViewModelStoreNavEntryDecorator()
         ),
-        entryProvider = entryProvider { homeEntry() }
+        entryProvider = entryProvider {
+            homeEntry()
+            powerEntry(onBack = { backStack.removeLastOrNull() })
+        }
     )
 }

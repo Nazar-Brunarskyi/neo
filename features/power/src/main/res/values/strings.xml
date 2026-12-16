@@ -35,4 +35,32 @@
     <string name="power_widget_error">Відкрий NeO</string>
     <string name="power_widget_preview_timer">3:43:12</string>
     <string name="power_widget_preview_line">ще зі світлом · до 16:00</string>
+
+    <string name="power_title">Світло</string>
+    <string name="power_countdown_hours_minutes">%1$d год %2$d хв</string>
+    <string name="power_countdown_hours">%1$d год</string>
+    <string name="power_countdown_minutes">%1$d хв</string>
+    <string name="power_no_group_text">щоб NeO показував відлік і графік</string>
+    <string name="power_no_group_action">Вибрати групу</string>
+    <string name="power_load_failed_hint">Не вдалося завантажити графік. Перевір інтернет.</string>
+    <string name="power_action_retry">Спробувати ще раз</string>
+    <string name="power_unreadable">Не вдалося прочитати графік</string>
+    <string name="power_no_schedule">Графіка на сьогодні немає</string>
+    <string name="power_stale">Не вдається оновити з %1$s</string>
+    <string name="power_stale_date">Не вдається оновити з %1$s %2$s</string>
+    <string name="power_stale_unknown">Не вдається оновити</string>
+    <string name="power_today">Сьогодні, %1$s</string>
+    <string name="power_tomorrow">Завтра, %1$s</string>
+    <string name="power_tomorrow_missing">Графік на завтра ще не опубліковано</string>
+    <string name="power_no_outages">Відключень не заплановано</string>
+    <string name="power_outage_range">%1$s – %2$s</string>
+    <string name="power_outage_past">минуло</string>
+    <string name="power_outage_now">триває зараз</string>
+    <string name="power_settings_heading">Налаштування світла</string>
+    <string name="power_group_row">Група відключень</string>
+    <string name="power_widget_row">Віджет на робочий стіл</string>
+    <string name="power_widget_row_action">Додати</string>
+    <string name="power_footer">Львівобленерго · графік станом на %1$s</string>
+    <string name="power_footer_plain">Львівобленерго</string>
+    <string name="power_group_picker_hint">Обери свою групу. Її номер Львівобленерго показує за адресою на своєму сайті.</string>
 </resources>
