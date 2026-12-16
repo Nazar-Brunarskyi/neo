@@ -14,11 +14,13 @@ import kotlinx.coroutines.launch
 internal class PowerStartTask @Inject constructor(
     @ApplicationContext private val context: Context,
     private val repository: PowerRepository,
+    private val notifier: PowerNotifier,
     private val surfaces: PowerSurfaces,
     @ApplicationScope private val scope: CoroutineScope
 ) : AppStartTask {
 
     override suspend fun onAppStart() {
+        notifier.createChannels()
         PowerRefreshWorker.schedule(WorkManager.getInstance(context))
         // Launched, not awaited: a start task must not wait for the network. Launched before the
         // inline sync() so that a redraw that throws here does not cost this start its data refresh.

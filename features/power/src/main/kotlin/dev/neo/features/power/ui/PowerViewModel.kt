@@ -77,6 +77,14 @@ internal class PowerViewModel @Inject constructor(
         }
     }
 
+    fun setLockScreenStatus(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.setLockScreenStatus(enabled)
+            // The notification is posted or removed by the surfaces; no need to reload the schedule.
+            surfaces.sync()
+        }
+    }
+
     private fun toUiState(data: PowerData, now: Instant, isRefreshing: Boolean): PowerUiState {
         val group = data.group ?: return PowerUiState.NoGroup
         val status = powerStatus(data, now)
@@ -92,7 +100,8 @@ internal class PowerViewModel @Inject constructor(
             today = dayUi(today, outagesOn(data, today), nowMinute),
             tomorrow = dayUi(today.plusDays(1), outagesOn(data, today.plusDays(1)), nowMinute = null),
             asOf = asOf(data, today),
-            isRefreshing = isRefreshing
+            isRefreshing = isRefreshing,
+            lockScreenStatus = data.lockScreenStatus
         )
     }
 

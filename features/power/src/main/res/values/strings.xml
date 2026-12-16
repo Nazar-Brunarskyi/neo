@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="power_channel_status">Стан світла</string>
+    <string name="power_channel_status_description">Відлік до вимкнення чи ввімкнення на заблокованому екрані</string>
     <string name="power_label_on">Світло є</string>
     <string name="power_label_off">Світла немає</string>
 
@@ -15,6 +17,9 @@
     <string name="power_short_on_until_tomorrow">ще зі світлом · до %1$s завтра</string>
     <string name="power_short_off_until">ще без світла · до %1$s</string>
     <string name="power_short_off_until_tomorrow">ще без світла · до %1$s завтра</string>
+    <string name="power_square_until">до %1$s</string>
+    <string name="power_square_until_tomorrow">до %1$s завтра</string>
+    <string name="power_square_at_least">щонайменше до %1$s</string>
 
     <string name="power_no_group_title">Обери групу</string>
     <string name="power_loading">Завантажую графік…</string>
@@ -60,6 +65,8 @@
     <string name="power_group_row">Група відключень</string>
     <string name="power_widget_row">Віджет на робочий стіл</string>
     <string name="power_widget_row_action">Додати</string>
+    <string name="power_lock_row">Відлік на заблокованому екрані</string>
+    <string name="power_lock_hint">Показує стан і відлік у Now bar. На телефоні має бути ввімкнено «Live notifications for all apps» у налаштуваннях розробника.</string>
     <string name="power_footer">Львівобленерго · графік станом на %1$s</string>
     <string name="power_footer_plain">Львівобленерго</string>
     <string name="power_group_picker_hint">Обери свою групу. Її номер Львівобленерго показує за адресою на своєму сайті.</string>

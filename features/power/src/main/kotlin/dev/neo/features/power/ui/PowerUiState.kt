@@ -24,7 +24,8 @@ internal sealed interface PowerUiState {
         val tomorrow: DayUi,
         /** Of today's publication: "11:40", or "21:32 15.12" when it is not from today. */
         val asOf: String?,
-        val isRefreshing: Boolean
+        val isRefreshing: Boolean,
+        val lockScreenStatus: Boolean
     ) : PowerUiState
 }
 

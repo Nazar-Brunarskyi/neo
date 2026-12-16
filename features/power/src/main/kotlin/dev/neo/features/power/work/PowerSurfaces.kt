@@ -7,7 +7,7 @@ import dev.neo.features.power.widget.PowerRedrawSignal
 import dev.neo.features.power.widget.PowerWidget
 import javax.inject.Inject
 
-/** Everything outside the screen that shows this feature: the widget and the alarm for the next boundary. */
+/** Everything outside the screen that shows this feature: the widget, the status notification and the alarm for the next boundary. */
 internal interface PowerSurfaces {
     suspend fun sync()
 }
@@ -15,6 +15,7 @@ internal interface PowerSurfaces {
 internal class DefaultPowerSurfaces @Inject constructor(
     @ApplicationContext private val context: Context,
     private val alarm: PowerBoundaryAlarm,
+    private val notifier: PowerNotifier,
     private val redrawSignal: PowerRedrawSignal
 ) : PowerSurfaces {
 
@@ -24,8 +25,9 @@ internal class DefaultPowerSurfaces @Inject constructor(
         redrawSignal.bump()
         try {
             PowerWidget().updateAll(context)
+            notifier.sync()
         } finally {
-            // A widget that fails to redraw must not also cost the next boundary's alarm.
+            // A widget or notification that fails must not also cost the next boundary's alarm.
             alarm.scheduleNext()
         }
     }

@@ -64,6 +64,7 @@ internal interface PowerSurfaces {
 internal class DefaultPowerSurfaces @Inject constructor(
     @ApplicationContext private val context: Context,
     private val alarm: PowerBoundaryAlarm,
+    private val notifier: PowerNotifier,
     private val redrawSignal: PowerRedrawSignal
 ) : PowerSurfaces {
 
@@ -73,8 +74,9 @@ internal class DefaultPowerSurfaces @Inject constructor(
         redrawSignal.bump()
         try {
             PowerWidget().updateAll(context)
+            notifier.sync()
         } finally {
-            // A widget that fails to redraw must not also cost the next boundary's alarm.
+            // A widget or notification that fails must not also cost the next boundary's alarm.
             alarm.scheduleNext()
         }
     }
@@ -118,8 +120,9 @@ internal class PowerBoundaryReceiver : BroadcastReceiver() {
 }
 
 // Restores the periodic work, the alarm and the widget after every process start.
-internal class PowerStartTask @Inject constructor(/* context, repository, surfaces, @ApplicationScope scope */) : AppStartTask {
+internal class PowerStartTask @Inject constructor(/* context, repository, notifier, surfaces, @ApplicationScope scope */) : AppStartTask {
     override suspend fun onAppStart() {
+        notifier.createChannels()
         PowerRefreshWorker.schedule(WorkManager.getInstance(context))
         // Launched, not awaited: a start task must not wait for the network. Launched before the
         // inline sync() so that a redraw that throws here does not cost this start its data refresh.
@@ -134,7 +137,7 @@ internal class PowerStartTask @Inject constructor(/* context, repository, surfac
 
 ## WorkManager
 
-- Worker тонкий: викликає репозиторій і `surfaces.sync()` після КОЖНОГО результату (час і позначка «дані застаріли» рухаються без нових даних). `Result.retry()` — тільки через чисту функцію `shouldRetry(result, runAttemptCount)` (мережева помилка, до трьох спроб); інакше `Result.success()`. Логіки в ньому немає. Сповіщень функція «Світло» поки не має, тож `PowerNotifier` немає.
+- Worker тонкий: викликає репозиторій і `surfaces.sync()` після КОЖНОГО результату (час і позначка «дані застаріли» рухаються без нових даних). `Result.retry()` — тільки через чисту функцію `shouldRetry(result, runAttemptCount)` (мережева помилка, до трьох спроб); інакше `Result.success()`. Логіки в ньому немає. Сповіщення стану оновлює не worker напряму, а `surfaces.sync()` через `PowerNotifier`.
 - `schedule()` викликає стартова задача функції (`PowerStartTask`) при кожному запуску додатка, див. structuring-neo-modules.
 - Політика періодичної роботи — завжди `UPDATE`. `REPLACE` застаріла і скидає таймер; `KEEP` мовчки ігнорує зміни інтервалу чи умов, які приїхали з оновленням додатка.
 - Інтервал — це мінімальна пауза, а не час на годиннику.
@@ -144,20 +147,24 @@ internal class PowerStartTask @Inject constructor(/* context, repository, surfac
 ## Точний час
 
 - У маніфесті функції `USE_EXACT_ALARM`: видається автоматично й не відкликається. Обмеження на цей дозвіл накладає лише політика Google Play, а NeO туди не потрапляє.
-- Один alarm — на найближчий із моментів: наступна межа графіка, північ за Києвом, мить, коли дані стануть застарілими (`nextRedrawAfter`). Коли він спрацював, `sync()` перемальовує віджети й ставить наступний.
-- `sync()` ставить alarm у `finally`: збій перемальовування не коштує наступного alarm-а. Перед `updateAll` він піднімає `PowerRedrawSignal`, див. building-glance-widgets.
+- Один alarm — на найближчий із моментів: наступна межа графіка, північ за Києвом, мить, коли дані стануть застарілими (`nextRedrawAfter`). Коли він спрацював, `sync()` перемальовує віджети, оновлює сповіщення й ставить наступний.
+- `sync()` ставить alarm у `finally`: збій перемальовування віджета чи сповіщення не коштує наступного alarm-а. Перед `updateAll` він піднімає `PowerRedrawSignal`, див. building-glance-widgets.
 - Після перезавантаження alarm відновлює `BootReceiver` у `app`: сам він нічого не робить, а лише до 8 с чекає, поки стартові задачі (`NeoApplication.startJob`) завершаться.
 - Alarm зникає після перезавантаження, примусової зупинки й оновлення додатка, а межа зсувається, коли змінились дані. Тому `sync()` викликають стартова задача, worker після нових даних і ViewModel після змін з екрана.
 - Alarm лише прискорює оновлення. Якщо він запізнився, віджет і екран усе одно показують правду, бо рахують її самі.
 
 ## Сповіщення
 
-Функція «Світло» поки не має сповіщень, `PowerNotifier` ще не існує. Нижче — правила для першого сповіщення функції; сповіщення про нову версію живе в `core:update` (`UpdateNotifier`) і відкриває `neo://settings`.
+Функція «Світло» має одне сповіщення: постійне сповіщення зі станом і відліком для Now bar. Сповіщень-попереджень про відключення немає. Сповіщення про нову версію живе в `core:update` (`UpdateNotifier`) і відкриває `neo://settings`.
+
+`PowerNotifier` (`work/PowerNotifier.kt`): канал створює `createChannels()` у стартовій задачі (`PowerStartTask`); показ, оновлення чи зняття сповіщення робить `sync()` з `DefaultPowerSurfaces` за збереженим перемикачем і графіком. Чиста функція `powerNotice(enabled, model)` вирішує, що показати, і дає `null` для сірих станів. Вимоги Live Update: `setRequestPromotedOngoing(true)`, дозвіл `POST_PROMOTED_NOTIFICATIONS` у маніфесті функції, без `RemoteViews` і без `setColorized`, відлік рахує система (`setChronometerCountDown`). За повідомленнями, на Samsung для Now bar потрібна опція розробника «Live notifications for all apps»: на телефоні власника це не перевірено.
+
+Загальні правила сповіщень функції:
 
 - Усе про сповіщення функції живе в `PowerNotifier`: канали, тексти, перевірки, відправка.
 - `createChannels()` викликає стартова задача. У worker-і канали не створюються.
 - Перед відправкою notifier перевіряє перемикач сповіщень функції (зберігається в її DataStore) і `areNotificationsEnabled()`.
-- Дозвіл `POST_NOTIFICATIONS` просить екран у момент, коли власник вмикає перемикач, з одним реченням навіщо. Відмовив — перемикач лишається вимкненим. Сповіщення про нову версію перемикача не має, тому цей дозвіл уже просить головний екран при відкритті.
+- Дозвіл `POST_NOTIFICATIONS` просить екран у момент, коли власник вмикає перемикач, без окремого пояснення перед запитом. Відмовив — перемикач лишається вимкненим; підказка під карткою з'являється лише коли перемикач увімкнений. Сповіщення про нову версію перемикача не має, тому цей дозвіл уже просить головний екран при відкритті.
 - Відправка: `notify("power", id, notification)`. Тег — назва функції, id — стала константа на вид сповіщення: нове замінює старе, а функції не зачіпають одна одну.
 - Натискання відкриває екран адресою `neo://power`. Кожен `PendingIntent` — з `FLAG_IMMUTABLE`. Єдиний виняток — статусний `PendingIntent` сесії `PackageInstaller` у `core:update`: система дописує в нього результат, тому він `FLAG_MUTABLE`.
 - Відлік у сповіщенні: `setWhen(target)`, `setUsesChronometer(true)`, `setChronometerCountDown(true)`.

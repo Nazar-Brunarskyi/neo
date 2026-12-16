@@ -22,6 +22,8 @@ internal interface PowerRepository {
 
     suspend fun selectGroup(group: String)
 
+    suspend fun setLockScreenStatus(enabled: Boolean)
+
     /** Never throws, except on cancellation. */
     suspend fun refresh(): RefreshResult
 }
@@ -49,6 +51,10 @@ internal class DefaultPowerRepository @Inject constructor(
 
     override suspend fun selectGroup(group: String) {
         store.update { it.copy(group = group) }
+    }
+
+    override suspend fun setLockScreenStatus(enabled: Boolean) {
+        store.update { it.copy(lockScreenStatus = enabled) }
     }
 
     override suspend fun refresh(): RefreshResult = refreshLock.withLock {
