@@ -44,7 +44,7 @@ Namespace: `dev.neo` для `app` (це й applicationId), `dev.neo.core.ui`, `d
 ```
 features/power/src/main/
   AndroidManifest.xml      receiver-и функції та дозволи, потрібні тільки їй
-  res/                     кожен ресурс із префіксом функції: xml/power_widget_info.xml, layout/power_widget_error.xml
+  res/                     кожен ресурс із префіксом функції: xml/power_widget_info.xml, layout/power_widget_error.xml, drawable/power_ic_bulb.xml (значок сповіщення)
   kotlin/dev/neo/features/power/
     model/       Schedule.kt, PowerStatus.kt, DayTimeline.kt   чисті типи й чисті функції над ними
     data/        PowerRepository.kt           interface + DefaultPowerRepository
@@ -55,7 +55,8 @@ features/power/src/main/
     widget/      PowerWidget.kt, PowerWidgetContent.kt, PowerWidgetModel.kt, PowerRedrawSignal.kt,
                  PowerWidgetReceiver.kt, PowerWidgetEntryPoint.kt, DayStripBitmap.kt
     work/        PowerRefreshWorker.kt, PowerBoundaryAlarm.kt, PowerBoundaryReceiver.kt,
-                 PowerSurfaces.kt (interface + DefaultPowerSurfaces), PowerStartTask.kt
+                 PowerSurfaces.kt (interface + DefaultPowerSurfaces), PowerStartTask.kt,
+                 PowerNotifier.kt   сповіщення зі станом для Now bar
     navigation/  PowerRoute.kt, PowerEntry.kt
     di/          PowerModule.kt
 ```

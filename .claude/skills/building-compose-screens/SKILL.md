@@ -106,6 +106,7 @@ internal fun PowerScreen(
     onRetry: () -> Unit,
     onPickGroup: () -> Unit,
     onAddWidget: () -> Unit,
+    onLockScreenStatusChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) { /* Scaffold + when (uiState) { ... } */ }
 ```
@@ -138,7 +139,7 @@ internal fun PowerScreen(
 
 - `LaunchedEffect`: у ключах усе, що читає блок. Значення, яке не має перезапускати ефект, обгорни в `rememberUpdatedState`.
 - `rememberCoroutineScope` — тільки для запуску з обробників натискань.
-- Системні запити дозволів (`rememberLauncherForActivityResult`) живуть у stateful-версії екрана.
+- Системні запити дозволів (`rememberLauncherForActivityResult`) живуть у stateful-версії екрана. Дозвіл просять у момент увімкнення перемикача (`POST_NOTIFICATIONS` для відліку на заблокованому екрані): дано — зберігаємо `true`, відмова — перемикач лишається вимкненим.
 - Не змінюй стан під час композиції.
 
 ## Продуктивність

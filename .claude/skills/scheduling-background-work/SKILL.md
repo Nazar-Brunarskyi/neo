@@ -134,7 +134,7 @@ internal class PowerStartTask @Inject constructor(/* context, repository, surfac
 
 ## WorkManager
 
-- Worker тонкий: викликає репозиторій і `surfaces.sync()` після КОЖНОГО результату (час і позначка «дані застаріли» рухаються без нових даних). `Result.retry()` — тільки через чисту функцію `shouldRetry(result, runAttemptCount)` (мережева помилка, до трьох спроб); інакше `Result.success()`. Логіки в ньому немає. Сповіщень функція «Світло» поки не має, тож `PowerNotifier` немає.
+- Worker тонкий: викликає репозиторій і `surfaces.sync()` після КОЖНОГО результату (час і позначка «дані застаріли» рухаються без нових даних). `Result.retry()` — тільки через чисту функцію `shouldRetry(result, runAttemptCount)` (мережева помилка, до трьох спроб); інакше `Result.success()`. Логіки в ньому немає. Сповіщення стану оновлює не worker напряму, а `surfaces.sync()` через `PowerNotifier`.
 - `schedule()` викликає стартова задача функції (`PowerStartTask`) при кожному запуску додатка, див. structuring-neo-modules.
 - Політика періодичної роботи — завжди `UPDATE`. `REPLACE` застаріла і скидає таймер; `KEEP` мовчки ігнорує зміни інтервалу чи умов, які приїхали з оновленням додатка.
 - Інтервал — це мінімальна пауза, а не час на годиннику.
@@ -152,7 +152,11 @@ internal class PowerStartTask @Inject constructor(/* context, repository, surfac
 
 ## Сповіщення
 
-Функція «Світло» поки не має сповіщень, `PowerNotifier` ще не існує. Нижче — правила для першого сповіщення функції; сповіщення про нову версію живе в `core:update` (`UpdateNotifier`) і відкриває `neo://settings`.
+Функція «Світло» має одне сповіщення: постійне сповіщення зі станом і відліком для Now bar. Сповіщень-попереджень про відключення немає. Сповіщення про нову версію живе в `core:update` (`UpdateNotifier`) і відкриває `neo://settings`.
+
+`PowerNotifier` (`work/PowerNotifier.kt`): канал створює `createChannels()` у стартовій задачі (`PowerStartTask`); показ, оновлення чи зняття сповіщення робить `sync()` з `DefaultPowerSurfaces` за збереженим перемикачем і графіком. Чиста функція `powerNotice(enabled, model)` вирішує, що показати, і дає `null` для сірих станів. Вимоги Live Update: `setRequestPromotedOngoing(true)`, дозвіл `POST_PROMOTED_NOTIFICATIONS` у маніфесті функції, без `RemoteViews` і без `setColorized`, відлік рахує система (`setChronometerCountDown`). За повідомленнями, на Samsung для Now bar потрібна опція розробника «Live notifications for all apps»: на телефоні власника це не перевірено.
+
+Загальні правила сповіщень функції:
 
 - Усе про сповіщення функції живе в `PowerNotifier`: канали, тексти, перевірки, відправка.
 - `createChannels()` викликає стартова задача. У worker-і канали не створюються.

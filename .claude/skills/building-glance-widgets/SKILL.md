@@ -131,7 +131,7 @@ AndroidRemoteViews(
 - Рамку дає `NeoWidgetScaffold` з `core:widget`: `GlanceTheme`, фон `GlanceTheme.colors.widgetBackground`, кут `android.R.dimen.system_app_widget_background_radius`, внутрішній відступ. Зовнішніх відступів немає: вміст займає всю клітинку.
 - Простий стан «немає даних» чи «помилка» — `WidgetMessage` з `core:widget`. Віджет «Світло» його не вживає: його сірі стани («Обери групу», «Завантажую графік…», «Графіка немає») — власна модель `powerWidgetModel(status)` з `WidgetTone` (`On`, `Off`, `Neutral`), а сам збій малювання ловить `onCompositionError`.
 - Кольори — з теми, крім кольорів станів із `core:ui` (`NeoStateColors`): їх передають рамці як `NeoWidgetScaffold(background = ColorProvider(palette.background))`, а текст у віджеті бере `palette.content`.
-- Розмітку вибирає висота: `SizeMode.Exact` і `LocalSize.current.height >= LARGE_LAYOUT_MIN_HEIGHT` дають велику розмітку (з добовою смугою), менша висота — малу. Сірі стани завжди малюються малою розміткою.
+- Розмітку вибирає чиста функція `widgetLayout(width, height, tone)` за `LocalSize.current` (`SizeMode.Exact`): вузький (`isNarrow`, ширина менша за `NARROW_LAYOUT_MAX_WIDTH`) і достатньо високий (`LARGE_LAYOUT_MIN_HEIGHT`) дає квадратну розкладку 2×2, широкий і високий з не сірим станом — велику (з добовою смугою), решта — малу. На вузьких розмірах текст короткий: `squareLine` має тільки час межі. `minResizeWidth` у `power_widget_info.xml` дозволяє стиснути віджет до двох клітинок.
 - Як One UI малює кути, стоси й прозорість, у документації не описано. Кожен новий віджет перевіряється на самому телефоні.
 
 ## Натискання
