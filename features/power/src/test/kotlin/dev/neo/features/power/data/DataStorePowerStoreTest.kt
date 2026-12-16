@@ -93,4 +93,14 @@ internal class DataStorePowerStoreTest {
         store.update { full }
         assertEquals(full, store.data.first())
     }
+
+    @Test
+    fun `the lock screen switch is off by default and survives a restart`() = runTest {
+        val store = DataStorePowerStore(realStore())
+        assertEquals(false, store.data.first().lockScreenStatus)
+        store.update { it.copy(lockScreenStatus = true) }
+        assertEquals(true, store.data.first().lockScreenStatus)
+        store.update { it.copy(lockScreenStatus = false) }
+        assertEquals(false, store.data.first().lockScreenStatus)
+    }
 }

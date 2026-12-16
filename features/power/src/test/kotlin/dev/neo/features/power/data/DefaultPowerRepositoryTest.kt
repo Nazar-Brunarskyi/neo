@@ -218,4 +218,12 @@ internal class DefaultPowerRepositoryTest {
         assertEquals("4.2", repository.observePower().first().group)
         assertEquals(listOf(outage("10:00", "12:30"), outage("21:30", "24:00")), outagesOn(stored(), dec16))
     }
+
+    @Test
+    fun `the lock screen switch is saved and leaves the group alone`() = runTest {
+        store.update { it.copy(group = "1.2") }
+        repository("2026-12-16T12:20") { json(notPublished) }.setLockScreenStatus(true)
+        assertEquals(true, stored().lockScreenStatus)
+        assertEquals("1.2", stored().group)
+    }
 }

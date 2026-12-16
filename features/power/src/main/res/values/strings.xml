@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="power_channel_status">Стан світла</string>
+    <string name="power_channel_status_description">Відлік до вимкнення чи ввімкнення на заблокованому екрані</string>
     <string name="power_label_on">Світло є</string>
     <string name="power_label_off">Світла немає</string>
 

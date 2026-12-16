@@ -35,7 +35,9 @@ internal data class PowerData(
     /** Last successful check. */
     val lastCheckedAt: Instant? = null,
     /** null: no answer yet. */
-    val lastOutcome: TodayOutcome? = null
+    val lastOutcome: TodayOutcome? = null,
+    /** Whether the ongoing status notification (the lock screen's Now bar) is on. */
+    val lockScreenStatus: Boolean = false
 )
 
 /** Outages of the chosen group on [date], sorted, touching ones merged; null when there is no schedule for it. */

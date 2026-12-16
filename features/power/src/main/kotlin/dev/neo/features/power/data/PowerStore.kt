@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.MutablePreferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
@@ -86,7 +87,8 @@ internal class DataStorePowerStore(private val store: DataStore<Preferences>) : 
             publications = publications,
             lastCheckedAt = preferences[LAST_CHECKED_AT]?.let(Instant::ofEpochMilli),
             // An unknown name (a newer app wrote it) reads as "no answer yet".
-            lastOutcome = preferences[LAST_OUTCOME]?.let { name -> TodayOutcome.entries.firstOrNull { it.name == name } }
+            lastOutcome = preferences[LAST_OUTCOME]?.let { name -> TodayOutcome.entries.firstOrNull { it.name == name } },
+            lockScreenStatus = preferences[LOCK_SCREEN_STATUS] ?: false
         )
     }
 
@@ -94,6 +96,8 @@ internal class DataStorePowerStore(private val store: DataStore<Preferences>) : 
         setOrRemove(preferences, GROUP, data.group)
         setOrRemove(preferences, LAST_CHECKED_AT, data.lastCheckedAt?.toEpochMilli())
         setOrRemove(preferences, LAST_OUTCOME, data.lastOutcome?.name)
+        // Off is stored as no key at all, so the default and "off" are the same file.
+        setOrRemove(preferences, LOCK_SCREEN_STATUS, true.takeIf { data.lockScreenStatus })
         val keep = data.publications.keys.map { publicationKey(it).name }.toSet()
         preferences.asMap().keys
             .filter { it.name.startsWith(PUBLICATION_PREFIX) && it.name !in keep }
@@ -134,5 +138,6 @@ internal class DataStorePowerStore(private val store: DataStore<Preferences>) : 
         val GROUP = stringPreferencesKey("group")
         val LAST_CHECKED_AT = longPreferencesKey("last_checked_at")
         val LAST_OUTCOME = stringPreferencesKey("last_outcome")
+        val LOCK_SCREEN_STATUS = booleanPreferencesKey("lock_screen_status")
     }
 }

@@ -25,6 +25,10 @@ internal class FakePowerRepository(initial: PowerData = PowerData()) : PowerRepo
         current.value = current.value.copy(group = group)
     }
 
+    override suspend fun setLockScreenStatus(enabled: Boolean) {
+        current.value = current.value.copy(lockScreenStatus = enabled)
+    }
+
     override suspend fun refresh(): RefreshResult {
         refreshes++
         refreshGate?.await()

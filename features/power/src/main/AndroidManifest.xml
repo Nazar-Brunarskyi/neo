@@ -4,6 +4,9 @@
     <!-- Granted automatically; lets the boundary alarm fire on the exact minute. -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
 
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+
     <application>
         <!-- The class name is permanent: placed widgets are tied to it. -->
         <receiver
