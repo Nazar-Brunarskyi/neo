@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Copies of NeoStateColors.Bright: XML cannot see Kotlin. Keep them in step. -->
+    <color name="power_preview_background">#FFDF80</color>
+    <color name="power_preview_content">#241A00</color>
+    <color name="power_preview_content_secondary">#4A3B00</color>
+</resources>

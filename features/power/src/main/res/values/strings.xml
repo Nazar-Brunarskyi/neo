@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="power_label_on">Світло є</string>
+    <string name="power_label_off">Світла немає</string>
+
+    <string name="power_line_on_until">ще зі світлом · вимкнуть о %1$s</string>
+    <string name="power_line_on_until_tomorrow">ще зі світлом · вимкнуть о %1$s завтра</string>
+    <string name="power_line_off_until">ще без світла · увімкнуть о %1$s</string>
+    <string name="power_line_off_until_tomorrow">ще без світла · увімкнуть о %1$s завтра</string>
+    <string name="power_line_off_at_least">ще без світла · щонайменше до %1$s</string>
+    <string name="power_line_no_outages_today">сьогодні без відключень</string>
+    <string name="power_line_nothing_planned">відключень не заплановано</string>
+
+    <string name="power_short_on_until">ще зі світлом · до %1$s</string>
+    <string name="power_short_on_until_tomorrow">ще зі світлом · до %1$s завтра</string>
+    <string name="power_short_off_until">ще без світла · до %1$s</string>
+    <string name="power_short_off_until_tomorrow">ще без світла · до %1$s завтра</string>
+
+    <string name="power_no_group_title">Обери групу</string>
+    <string name="power_loading">Завантажую графік…</string>
+    <string name="power_load_failed_title">Немає зв\'язку</string>
+    <string name="power_load_failed_text">графік не завантажено</string>
+
+    <string name="power_widget_open_neo">відкрий NeO</string>
+    <string name="power_widget_unreadable_title">Графік не читається</string>
+    <string name="power_widget_no_schedule_title">Графіка немає</string>
+    <string name="power_widget_no_schedule_text">на сьогодні не опубліковано</string>
+    <string name="power_widget_stale">⚠ не оновлюється з %1$s</string>
+    <string name="power_widget_stale_date">⚠ не оновлюється з %1$s %2$s</string>
+    <string name="power_widget_stale_unknown">⚠ не оновлюється</string>
+    <string name="power_widget_group">Група %1$s</string>
+
+    <string name="power_widget_name">Світло</string>
+    <string name="power_widget_description">Скільки ще буде світло або скільки його не буде</string>
+    <string name="power_widget_error">Відкрий NeO</string>
+    <string name="power_widget_preview_timer">3:43:12</string>
+    <string name="power_widget_preview_line">ще зі світлом · до 16:00</string>
+</resources>
