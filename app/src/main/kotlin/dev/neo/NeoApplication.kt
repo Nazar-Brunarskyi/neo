@@ -10,6 +10,7 @@ import dev.neo.core.data.ApplicationScope
 import dev.neo.core.data.runStartTasks
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 @HiltAndroidApp
@@ -31,10 +32,14 @@ class NeoApplication :
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
 
+    // Lets BootReceiver keep the process alive until the start tasks have finished.
+    lateinit var startJob: Job
+        private set
+
     override fun onCreate() {
         super.onCreate()
         // Every process start, whatever woke the app: open, widget, worker, broadcast.
-        appScope.launch {
+        startJob = appScope.launch {
             runStartTasks(startTasks) { task, error ->
                 Log.e(TAG, "Start task failed: ${task::class.simpleName}", error)
             }
