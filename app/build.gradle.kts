@@ -23,6 +23,7 @@ dependencies {
     implementation(project(":core:ui"))
     implementation(project(":core:update"))
     implementation(project(":features:home"))
+    implementation(project(":features:power"))
 
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.core.ktx)
