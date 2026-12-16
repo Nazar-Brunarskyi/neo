@@ -101,9 +101,11 @@ internal fun PowerScreen(onBack: () -> Unit, viewModel: PowerViewModel = hiltVie
 @Composable
 internal fun PowerScreen(
     uiState: PowerUiState,
+    canPinWidget: Boolean,
     onBack: () -> Unit,
     onRetry: () -> Unit,
     onPickGroup: () -> Unit,
+    onAddWidget: () -> Unit,
     modifier: Modifier = Modifier,
 ) { /* Scaffold + when (uiState) { ... } */ }
 ```
@@ -113,7 +115,7 @@ internal fun PowerScreen(
 - Взаємовиключні стани — `sealed interface`. Поля, що існують одночасно, — `data class`.
 - У стані лежать готові для показу значення: булеві прапорці, відформатований час, короткі рядки-елементи списку. Сирі моделі з `Instant` у composable не йдуть.
 - «Ще нічого не завантажено» і «даних немає» — різні стани. Порожній кеш не можна показувати як «усе добре».
-- Екран показує кеш, навіть якщо оновлення не вдалося: помилка оновлення — це поле в `Content`, а не окремий екран помилки поверх даних.
+- Екран показує збережене, навіть якщо оновлення не вдалося: окремого поля помилки оновлення в `Content` немає. Невдале оновлення з наявними даними лишає їх на екрані, можливо з позначкою `stale`. Невдале оновлення, коли нічого не збережено, дає сірий стан `LoadFailed`.
 - Те, що залежить від годинника, рахується у ViewModel з потоку `now` (як у зразку: тік на кожну хвилину), а не таймером у composable. «Зараз» береться тільки з `Clock`.
 - Підекран, який існує тільки всередині екрана (вибір групи), — стан екрана: `rememberSaveable` + `BackHandler`, а не маршрут `NavDisplay`.
 - Оновлення за натисканням — прямий виклик `repository.refresh()` у `viewModelScope`, потім `surfaces.sync()`; повторний виклик, поки триває попередній, ігнорується (`if (refreshing.value) return`). Після будь-якої зміни даних чи налаштувань функції теж викликай `surfaces.sync()`: вибір групи — це запис, `sync()`, потім `refresh()`.

@@ -111,6 +111,18 @@ internal class DefaultPowerRepository @Inject constructor(
 - Суворий до змісту: рядок групи, що не збігся з шаблоном повністю, відкидається цілим і ніколи не читається наполовину; інші групи лишаються.
 - Не кидає виняток: невпізнане — це `Empty` / `Unreadable` / група без даних, тобто видимий стан, а не збій.
 
+## Три моделі (для функції з Room)
+
+`power` не має мережевого типу чи entity: розібрані публікації він зберігає в DataStore. Якщо функція тримає дані в Room:
+
+| Шар | Тип |
+|---|---|
+| Мережа | `NetworkSchedule` (`@Serializable`) |
+| База | `ScheduleEntity` (група, `syncedAt`), `OutageEntity` |
+| Модель | `Schedule`, `Outage` у `model/` |
+
+Усі `internal`. Перетворення — функції-розширення `asEntity()`, `asModel()`. Екран і віджет бачать тільки модель.
+
 ## Ktor
 
 - Один `HttpClient` на весь додаток, його дає `core:data`. Функція свій клієнт не створює.
@@ -143,10 +155,10 @@ internal class DefaultPowerRepository @Inject constructor(
 ## DataStore
 
 - Preferences DataStore — кілька простих значень функції (обрана група, перемикач сповіщень) і невеликий документ, який замінюється цілим (публікації на два дні: `PowerStore` пише кожну як JSON-рядок під ключем `publication_<дата>`). Те, що росте чи запитується частинами, — у Room.
-- Сховище створюється з обробником пошкодження: `preferencesDataStore(name = "power_settings", corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() })`. Без нього пошкоджений файл робить кожен наступний запис невдалим назавжди, і вибрана група та оновлення пропадають, доки не стерти дані додатка.
+- Сховище створюється з обробником пошкодження: `preferencesDataStore(name = "power_settings", corruptionHandler = powerSettingsCorruptionHandler())` (у ньому `ReplaceFileCorruptionHandler { emptyPreferences() }`, `data/PowerStore.kt`). Без нього пошкоджений файл робить кожен наступний запис невдалим назавжди, і вибрана група та оновлення пропадають, доки не стерти дані додатка.
 - `PowerStore.update { }` — один атомарний цикл «прочитати, змінити, записати» (`edit`), щоб читач ніколи не бачив половину змін.
 - Клас налаштувань приймає `DataStore<Preferences>` у конструкторі й ловить `IOException` і на читанні (`data.catch { emit(emptyPreferences()) }`), і на записі: пошкоджений файл означає «нічого не збережено», а не падіння при кожному запуску. Так його можна тестувати на JVM зі справжнім сховищем у тимчасовій папці (зразок — `DataStoreUpdateSettings` і його тест у `core:update`).
-- `DataStore<Preferences>` не віддавай через Hilt напряму: у двох функцій цей тип зіткнеться. Створюй сховище всередині провайдера (`powerStore(context)` у `PowerModule`, `@Singleton`) — так на файл буде рівно один екземпляр.
+- `DataStore<Preferences>` не віддавай через Hilt напряму: у двох функцій цей тип зіткнеться. Створюй сховище фабрикою `powerStore(context)` (`data/PowerStore.kt`), яку викликає провайдер `provideStore` у `PowerModule` (`@Singleton`) — так на файл буде рівно один екземпляр.
 - Читання — `Flow`, запис — `edit { }`. Ніякого `runBlocking`.
 - Списки, що ростуть, і все, що треба шукати чи оновлювати частинами, — у Room.
 
@@ -170,7 +182,7 @@ internal class DefaultPowerRepository @Inject constructor(
 
 | Помилка | Як правильно |
 |---|---|
-| Екран показує відповідь мережі | Мережа пише в Room, екран читає Room |
+| Екран показує відповідь мережі | Мережа пише у сховище, екран читає сховище |
 | `catch (e: Exception)` | Конкретні типи винятків |
 | `refresh()` кидає виняток на неочікувану відповідь | Повертає `Failed` |
 | Новий `HttpClient` у функції | Клієнт з `core:data` |

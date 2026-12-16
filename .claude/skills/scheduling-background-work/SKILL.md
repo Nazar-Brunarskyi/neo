@@ -168,7 +168,7 @@ internal class PowerStartTask @Inject constructor(/* context, repository, surfac
 One UI присипляє додатки, якими не користуються: задачі й alarm-и обмежуються, у «глибокому сні» не працює нічого.
 
 - На телефоні NeO має бути в списку «Never sleeping apps», режим батареї — «Unrestricted». Точні назви пунктів у One UI 9 звір на самому телефоні.
-- В «Налаштування NeO» є рядок «Робота у фоні»: він показує тільки стан оптимізації батареї (`PowerManager.isIgnoringBatteryOptimizations()`) і відкриває сторінку додатка в налаштуваннях телефона (`ACTION_APPLICATION_DETAILS_SETTINGS`), де є пункт «Батарея». Часу останнього завантаження даних (`syncedAt`) він не показує.
+- В «Налаштування NeO» є рядок «Робота у фоні»: він показує тільки стан оптимізації батареї (`PowerManager.isIgnoringBatteryOptimizations()`) і відкриває сторінку додатка в налаштуваннях телефона (`ACTION_APPLICATION_DETAILS_SETTINGS`), де має бути пункт про батарею (точну назву пункту звір на телефоні). Часу останнього завантаження даних (`syncedAt`) він не показує.
 
 ## Самооновлення (`core:update`)
 
