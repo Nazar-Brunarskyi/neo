@@ -27,7 +27,9 @@ internal class DataStorePowerStoreTest {
     @get:Rule
     val temp = TemporaryFolder()
 
+    // The same corruption handler as the app's store, so a damaged file behaves as it does on the phone.
     private fun TestScope.realStore(): DataStore<Preferences> = PreferenceDataStoreFactory.create(
+        corruptionHandler = powerSettingsCorruptionHandler(),
         scope = backgroundScope
     ) { temp.root.resolve("power_settings.preferences_pb") }
 
@@ -81,5 +83,14 @@ internal class DataStorePowerStoreTest {
         raw.edit { it[stringPreferencesKey("publication_2026-12-16")] = "{not json" }
         assertEquals(setOf(LocalDate.of(2026, 12, 17)), store.data.first().publications.keys)
         assertEquals("3.1", store.data.first().group)
+    }
+
+    @Test
+    fun `a corrupted file is replaced and the next save is kept`() = runTest {
+        temp.root.resolve("power_settings.preferences_pb").writeBytes(ByteArray(16) { 0xFF.toByte() })
+        val store = DataStorePowerStore(realStore())
+        assertEquals(PowerData(), store.data.first())
+        store.update { full }
+        assertEquals(full, store.data.first())
     }
 }

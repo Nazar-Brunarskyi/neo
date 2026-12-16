@@ -2,6 +2,7 @@ package dev.neo.features.power.data
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
@@ -33,7 +34,17 @@ internal interface PowerStore {
     suspend fun update(transform: (PowerData) -> PowerData)
 }
 
-private val Context.powerDataStore: DataStore<Preferences> by preferencesDataStore(name = "power_settings")
+private val Context.powerDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "power_settings",
+    corruptionHandler = powerSettingsCorruptionHandler()
+)
+
+/**
+ * A corrupted file is started again from empty. Without this every edit fails on the unreadable file,
+ * so the chosen group and every refresh would be lost until the app data is wiped.
+ */
+internal fun powerSettingsCorruptionHandler(): ReplaceFileCorruptionHandler<Preferences> =
+    ReplaceFileCorruptionHandler { emptyPreferences() }
 
 /** One instance per process: two stores on one file throw. */
 internal fun powerStore(context: Context): PowerStore = DataStorePowerStore(context.applicationContext.powerDataStore)
@@ -50,8 +61,8 @@ private data class StoredPublication(
 
 internal class DataStorePowerStore(private val store: DataStore<Preferences>) : PowerStore {
 
-    // A damaged or unreadable file reads as "nothing saved": the next refresh fills it again,
-    // while throwing here would crash the app on every start.
+    // A file that cannot be read (a disk error) reads as "nothing saved", while throwing here would crash
+    // the app on every start. A corrupted file never gets here: the corruption handler replaces it.
     override val data: Flow<PowerData> = store.data
         .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
         .map(::read)
