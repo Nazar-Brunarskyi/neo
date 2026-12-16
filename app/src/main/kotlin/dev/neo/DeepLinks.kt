@@ -27,3 +27,11 @@ internal fun routeForLink(scheme: String?, host: String?): NavKey? {
 /** Home is always the bottom of the stack; any other screen sits on top of it exactly once. */
 internal fun stackFor(route: NavKey): List<NavKey> =
     if (route == HomeRoute) listOf(HomeRoute) else listOf(HomeRoute, route)
+
+/**
+ * Back from [route]: pops it only while it is on top. A second tap on a top-bar arrow arrives after the
+ * screen is gone and would otherwise pop Home, and NavDisplay crashes on an empty stack.
+ */
+internal fun popTo(stack: MutableList<NavKey>, route: NavKey) {
+    if (stack.lastOrNull() == route) stack.removeAt(stack.lastIndex)
+}

@@ -31,6 +31,7 @@ internal fun NeoNavigation(pendingRoute: NavKey?, onRouteOpened: () -> Unit) {
 
     // The entry provider has no composable context, so the title is read here.
     val powerTitle = stringResource(R.string.app_section_power)
+
     // A double tap must not open the same screen twice.
     fun open(route: NavKey) {
         if (backStack.lastOrNull() != route) backStack.add(route)
@@ -49,8 +50,8 @@ internal fun NeoNavigation(pendingRoute: NavKey?, onRouteOpened: () -> Unit) {
                 sections = listOf(HomeSection(id = "power", title = powerTitle, onClick = { open(PowerRoute) })),
                 onOpenSettings = { open(SettingsRoute) }
             )
-            powerEntry(onBack = { backStack.removeLastOrNull() })
-            settingsEntry(onBack = { backStack.removeLastOrNull() })
+            powerEntry(onBack = { popTo(backStack, PowerRoute) })
+            settingsEntry(onBack = { popTo(backStack, SettingsRoute) })
         }
     )
 }
