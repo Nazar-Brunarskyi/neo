@@ -57,7 +57,8 @@ private const val STRIP_HEIGHT_DP = 18
 private const val STRIP_BAR_HEIGHT_DP = 12
 private const val STRIP_GAP_DP = 2
 private const val MAX_STRIP_WIDTH_PX = 1200
-private val HOUR_LABELS = listOf("0", "6", "12", "18", "24")
+private val LARGE_HOUR_LABELS = listOf("0", "6", "12", "18", "24")
+private val SQUARE_HOUR_LABELS = listOf("0", "12", "24")
 
 private fun StatePalette.text(sizeSp: Int, weight: FontWeight = FontWeight.Normal) =
     TextStyle(color = ColorProvider(content), fontSize = sizeSp.sp, fontWeight = weight)
@@ -72,31 +73,54 @@ internal fun PowerWidgetContent(data: PowerData, now: Instant, clock: Clock) {
         WidgetTone.Neutral -> NeoStateColors.Neutral
     }
     val openPower = Intent(Intent.ACTION_VIEW, POWER_LINK.toUri()).setPackage(context.packageName)
-    // Grey states have little to say, so even a tall widget draws them with the small layout.
-    val large = model.tone != WidgetTone.Neutral && LocalSize.current.height >= LARGE_LAYOUT_MIN_HEIGHT
+    val size = LocalSize.current
+    val layout = widgetLayout(size.width, size.height, model.tone)
 
     NeoWidgetScaffold(
         modifier = GlanceModifier.clickable(actionStartActivity(openPower)),
         background = ColorProvider(palette.background)
     ) {
-        if (large) LargeLayout(data, now, clock, model, palette) else SmallLayout(context, clock, model, palette)
+        when (layout) {
+            WidgetLayout.Large -> LargeLayout(data, now, clock, model, palette)
+            WidgetLayout.Square -> SquareLayout(data, now, clock, model, palette)
+            WidgetLayout.Small -> SmallLayout(context, clock, model, palette, narrow = isNarrow(size.width))
+        }
     }
 }
 
 @Composable
-private fun SmallLayout(context: Context, clock: Clock, model: PowerWidgetModel, palette: StatePalette) {
+private fun SmallLayout(context: Context, clock: Clock, model: PowerWidgetModel, palette: StatePalette, narrow: Boolean) {
     Column(modifier = GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
         if (model.timerTo != null) {
             Countdown(context, clock, model.timerTo, palette, sizeSp = 26)
         } else {
             model.title?.let { Text(text = it.resolve(context), style = palette.text(22, FontWeight.Bold), maxLines = 1) }
         }
-        model.shortLine?.let {
+        (if (narrow) model.squareLine else model.shortLine)?.let {
             Text(
                 text = it.resolve(context),
                 style = TextStyle(color = ColorProvider(palette.contentSecondary), fontSize = 13.sp),
                 maxLines = 1
             )
+        }
+    }
+}
+
+@Composable
+private fun SquareLayout(data: PowerData, now: Instant, clock: Clock, model: PowerWidgetModel, palette: StatePalette) {
+    val context = LocalContext.current
+    val secondary = TextStyle(color = ColorProvider(palette.contentSecondary), fontSize = 13.sp)
+    Column(modifier = GlanceModifier.fillMaxSize()) {
+        if (model.timerTo != null) {
+            model.label?.let { Text(text = it.resolve(context), style = palette.text(13, FontWeight.Medium), maxLines = 1) }
+            Countdown(context, clock, model.timerTo, palette, sizeSp = 28)
+        } else {
+            model.title?.let { Text(text = it.resolve(context), style = palette.text(20, FontWeight.Bold), maxLines = 2) }
+        }
+        model.squareLine?.let { Text(text = it.resolve(context), style = secondary, maxLines = 2) }
+        if (SHOW_DAY_STRIP && model.tone != WidgetTone.Neutral) {
+            Spacer(modifier = GlanceModifier.defaultWeight())
+            DayStrip(data, now, model.tone, palette, SQUARE_HOUR_LABELS)
         }
     }
 }
@@ -131,13 +155,13 @@ private fun LargeLayout(data: PowerData, now: Instant, clock: Clock, model: Powe
         model.longLine?.let { Text(text = it.resolve(context), style = secondary, maxLines = 1) }
         if (SHOW_DAY_STRIP) {
             Spacer(modifier = GlanceModifier.defaultWeight())
-            DayStrip(data, now, model.tone, palette)
+            DayStrip(data, now, model.tone, palette, LARGE_HOUR_LABELS)
         }
     }
 }
 
 @Composable
-private fun DayStrip(data: PowerData, now: Instant, tone: WidgetTone, palette: StatePalette) {
+private fun DayStrip(data: PowerData, now: Instant, tone: WidgetTone, palette: StatePalette, hourLabels: List<String>) {
     val context = LocalContext.current
     val today = now.atZone(KYIV).toLocalDate()
     val outages = outagesOn(data, today) ?: return
@@ -166,7 +190,7 @@ private fun DayStrip(data: PowerData, now: Instant, tone: WidgetTone, palette: S
             modifier = GlanceModifier.fillMaxWidth().height(STRIP_HEIGHT_DP.dp)
         )
         Row(modifier = GlanceModifier.fillMaxWidth()) {
-            HOUR_LABELS.forEachIndexed { index, label ->
+            hourLabels.forEachIndexed { index, label ->
                 if (index > 0) Spacer(modifier = GlanceModifier.defaultWeight())
                 Text(
                     text = label,

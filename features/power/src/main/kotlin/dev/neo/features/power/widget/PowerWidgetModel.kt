@@ -24,8 +24,24 @@ internal data class PowerWidgetModel(
     /** Line under the timer in the large layout. */
     val longLine: Phrase?,
     /** Header of the large layout; null in grey states. */
-    val label: Phrase?
+    val label: Phrase?,
+    /** Line of the narrow layouts: only the boundary time, so it fits two cells. */
+    val squareLine: Phrase?
 )
+
+internal enum class WidgetLayout { Small, Square, Large }
+
+/** Below this width two cells are all there is, and the long lines would not fit. */
+internal val NARROW_LAYOUT_MAX_WIDTH: Dp = 200.dp
+
+internal fun isNarrow(width: Dp): Boolean = width < NARROW_LAYOUT_MAX_WIDTH
+
+/** Narrow and tall is square for every tone; grey states have little to say, so wide ones stay small. */
+internal fun widgetLayout(width: Dp, height: Dp, tone: WidgetTone): WidgetLayout = when {
+    isNarrow(width) && height >= LARGE_LAYOUT_MIN_HEIGHT -> WidgetLayout.Square
+    !isNarrow(width) && height >= LARGE_LAYOUT_MIN_HEIGHT && tone != WidgetTone.Neutral -> WidgetLayout.Large
+    else -> WidgetLayout.Small
+}
 
 /** Below this height the widget has no room for the day strip and uses the small layout. */
 internal val LARGE_LAYOUT_MIN_HEIGHT: Dp = 120.dp
@@ -49,7 +65,15 @@ internal fun statusLineRes(kind: PowerKind, untilTomorrow: Boolean): Int? = when
 private fun phrase(@StringRes id: Int, vararg args: String) = Phrase(id, args.toList())
 
 private fun grey(title: Int, line: Int? = null) =
-    PowerWidgetModel(WidgetTone.Neutral, null, phrase(title), line?.let { phrase(it) }, line?.let { phrase(it) }, null)
+    PowerWidgetModel(
+        WidgetTone.Neutral,
+        null,
+        phrase(title),
+        line?.let { phrase(it) },
+        line?.let { phrase(it) },
+        null,
+        line?.let { phrase(it) }
+    )
 
 private fun staleLine(stale: Stale): Phrase = when {
     stale.time == null -> phrase(R.string.power_widget_stale_unknown)
@@ -72,7 +96,8 @@ internal fun powerWidgetModel(status: PowerStatus): PowerWidgetModel {
             null,
             phrase(if (tomorrow) R.string.power_short_on_until_tomorrow else R.string.power_short_on_until, time),
             longLine(status),
-            phrase(R.string.power_label_on)
+            phrase(R.string.power_label_on),
+            phrase(if (tomorrow) R.string.power_square_until_tomorrow else R.string.power_square_until, time)
         )
         PowerKind.OnNoOutagesToday -> onWithoutTimer(R.string.power_line_no_outages_today)
         PowerKind.OnNothingPlanned -> onWithoutTimer(R.string.power_line_nothing_planned)
@@ -82,7 +107,8 @@ internal fun powerWidgetModel(status: PowerStatus): PowerWidgetModel {
             null,
             phrase(if (tomorrow) R.string.power_short_off_until_tomorrow else R.string.power_short_off_until, time),
             longLine(status),
-            phrase(R.string.power_label_off)
+            phrase(R.string.power_label_off),
+            phrase(if (tomorrow) R.string.power_square_until_tomorrow else R.string.power_square_until, time)
         )
         PowerKind.OffAtLeastUntil -> PowerWidgetModel(
             WidgetTone.Off,
@@ -90,12 +116,13 @@ internal fun powerWidgetModel(status: PowerStatus): PowerWidgetModel {
             null,
             phrase(R.string.power_line_off_at_least, time),
             longLine(status),
-            phrase(R.string.power_label_off)
+            phrase(R.string.power_label_off),
+            phrase(R.string.power_square_at_least, time)
         )
     }
     val stale = status.stale ?: return model
     // Old data matter more than the boundary line, so the warning takes its place; the timer stays.
-    return model.copy(shortLine = staleLine(stale), longLine = staleLine(stale))
+    return model.copy(shortLine = staleLine(stale), longLine = staleLine(stale), squareLine = staleLine(stale))
 }
 
 private fun longLine(status: PowerStatus): Phrase? =
@@ -107,5 +134,6 @@ private fun onWithoutTimer(@StringRes line: Int) = PowerWidgetModel(
     phrase(R.string.power_label_on),
     phrase(line),
     phrase(line),
-    phrase(R.string.power_label_on)
+    phrase(R.string.power_label_on),
+    phrase(line)
 )

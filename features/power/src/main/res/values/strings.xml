@@ -15,6 +15,9 @@
     <string name="power_short_on_until_tomorrow">ще зі світлом · до %1$s завтра</string>
     <string name="power_short_off_until">ще без світла · до %1$s</string>
     <string name="power_short_off_until_tomorrow">ще без світла · до %1$s завтра</string>
+    <string name="power_square_until">до %1$s</string>
+    <string name="power_square_until_tomorrow">до %1$s завтра</string>
+    <string name="power_square_at_least">щонайменше до %1$s</string>
 
     <string name="power_no_group_title">Обери групу</string>
     <string name="power_loading">Завантажую графік…</string>
