@@ -51,4 +51,18 @@ internal class DeepLinksTest {
         popTo(homeOnly, PowerRoute)
         assertEquals(listOf(HomeRoute), homeOnly)
     }
+
+    @Test fun `system back pops the top screen but never home`() {
+        val stack = mutableListOf<NavKey>(HomeRoute, PowerRoute)
+        popTop(stack)
+        assertEquals(listOf(HomeRoute), stack)
+        popTop(stack)
+        assertEquals(listOf(HomeRoute), stack)
+    }
+
+    @Test fun `system back on a single screen changes nothing`() {
+        val stack = mutableListOf<NavKey>(SettingsRoute)
+        popTop(stack)
+        assertEquals(listOf(SettingsRoute), stack)
+    }
 }

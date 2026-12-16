@@ -39,7 +39,7 @@ internal fun NeoNavigation(pendingRoute: NavKey?, onRouteOpened: () -> Unit) {
 
     NavDisplay(
         backStack = backStack,
-        onBack = { backStack.removeLastOrNull() },
+        onBack = { popTop(backStack) },
         entryDecorators = listOf(
             rememberSaveableStateHolderNavEntryDecorator(),
             // Without it every ViewModel lives as long as the Activity.

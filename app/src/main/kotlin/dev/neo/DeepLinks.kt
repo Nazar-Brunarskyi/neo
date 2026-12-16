@@ -35,3 +35,8 @@ internal fun stackFor(route: NavKey): List<NavKey> =
 internal fun popTo(stack: MutableList<NavKey>, route: NavKey) {
     if (stack.lastOrNull() == route) stack.removeAt(stack.lastIndex)
 }
+
+// System back: NavDisplay requires a non-empty back stack, so the last screen is never popped.
+internal fun popTop(stack: MutableList<NavKey>) {
+    if (stack.size > 1) stack.removeAt(stack.lastIndex)
+}
