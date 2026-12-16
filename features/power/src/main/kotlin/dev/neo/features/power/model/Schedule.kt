@@ -1,5 +1,6 @@
 package dev.neo.features.power.model
 
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -21,3 +22,35 @@ internal data class Publication(
     /** Only groups whose line was read; an empty list means "Електроенергія є". */
     val groups: Map<String, List<Outage>>
 )
+
+/** What the latest answer of the "today" address was. Decides the grey state when today's schedule is missing. */
+internal enum class TodayOutcome { Published, Empty, Unreadable, Failed }
+
+/** Everything the feature keeps on the phone. */
+internal data class PowerData(
+    /** null: not chosen yet. */
+    val group: String? = null,
+    /** By the publication's own date. */
+    val publications: Map<LocalDate, Publication> = emptyMap(),
+    /** Last successful check. */
+    val lastCheckedAt: Instant? = null,
+    /** null: no answer yet. */
+    val lastOutcome: TodayOutcome? = null
+)
+
+/** Outages of the chosen group on [date], sorted, touching ones merged; null when there is no schedule for it. */
+internal fun outagesOn(data: PowerData, date: LocalDate): List<Outage>? {
+    val group = data.group ?: return null
+    val outages = data.publications[date]?.groups?.get(group) ?: return null
+    // The parser does not promise order or non-overlap, so normalise here once for every reader.
+    val merged = mutableListOf<Outage>()
+    for (outage in outages.sortedBy { it.startMinute }) {
+        val last = merged.lastOrNull()
+        if (last != null && outage.startMinute <= last.endMinute) {
+            merged[merged.lastIndex] = Outage(last.startMinute, maxOf(last.endMinute, outage.endMinute))
+        } else {
+            merged += outage
+        }
+    }
+    return merged
+}
